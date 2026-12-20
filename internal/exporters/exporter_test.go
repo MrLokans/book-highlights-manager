@@ -215,6 +215,23 @@ func TestMarkdownExporter(t *testing.T) {
 		assert.Contains(t, string(content), "author: \"Export Author\"")
 	})
 
+	t.Run("Export creates source directories other users can enter", func(t *testing.T) {
+		// A sync daemon running as another user (Syncthing) must be able to
+		// traverse every directory, or its watcher fails for the whole vault.
+		tempDir := t.TempDir()
+		exporter := NewMarkdownExporter(tempDir)
+
+		_, err := exporter.Export([]entities.Book{
+			{Title: "Perm Book", Author: "Author", Source: entities.Source{Name: "moonreader"}},
+		})
+		require.NoError(t, err)
+
+		info, err := os.Stat(filepath.Join(tempDir, "moonreader"))
+		require.NoError(t, err)
+		assert.Equal(t, os.FileMode(0o005), info.Mode().Perm()&0o005,
+			"source dir must be readable and traversable by others, got %v", info.Mode().Perm())
+	})
+
 	t.Run("Export uses unknown folder for books without source", func(t *testing.T) {
 		tempDir := t.TempDir()
 		exporter := NewMarkdownExporter(tempDir)

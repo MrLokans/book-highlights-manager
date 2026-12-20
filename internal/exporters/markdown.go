@@ -52,7 +52,11 @@ func (exporter *MarkdownExporter) exportBook(book entities.Book, exportDir strin
 
 	// Create source subdirectory
 	sourceDir := fmt.Sprintf("%s/%s", exportDir, sourceFolder)
-	if err := os.MkdirAll(sourceDir, 0750); err != nil {
+	// 0755, not 0750: the export dir lives in a synced vault, and the sync
+	// daemon (e.g. Syncthing) runs as another user. If it can't enter a
+	// subdirectory, its file watcher fails for the whole vault. The notes
+	// themselves are written 0644 anyway.
+	if err := os.MkdirAll(sourceDir, 0755); err != nil { //nolint:gosec // G301: must be world-readable for vault sync, see above
 		return "", fmt.Errorf("failed to create source directory: %w", err)
 	}
 
