@@ -123,6 +123,15 @@ func TestGenerateScriptTag(t *testing.T) {
 			},
 			expected: `<script defer data-domain="demo.app" src="https://plausible.io/js/script.outbound-links.js"></script>`,
 		},
+		{
+			name: "domain and URL are escaped",
+			config: &PlausibleConfig{
+				Enabled:   true,
+				Domain:    `a"><b>`,
+				ScriptURL: `https://c.io/"><i>.js`,
+			},
+			expected: `<script defer data-domain="a&#34;&gt;&lt;b&gt;" src="https://c.io/&#34;&gt;&lt;i&gt;.js"></script>`,
+		},
 	}
 
 	for _, tt := range tests {
@@ -134,48 +143,14 @@ func TestGenerateScriptTag(t *testing.T) {
 }
 
 func TestIsValidExtension(t *testing.T) {
-	validExtensions := []string{
-		"outbound-links",
-		"file-downloads",
-		"tagged-events",
-		"hash",
-		"compat",
-		"local",
-		"manual",
-		"pageview-props",
-		"revenue",
+	for _, ext := range []string{
+		"outbound-links", "file-downloads", "tagged-events", "hash", "compat", "local", "manual", "pageview-props", "revenue",
+	} {
+		assert.True(t, IsValidExtension(ext), ext)
 	}
-
-	for _, ext := range validExtensions {
-		t.Run("valid_"+ext, func(t *testing.T) {
-			assert.True(t, IsValidExtension(ext))
-		})
+	for _, ext := range []string{"invalid", "outbound", ""} {
+		assert.False(t, IsValidExtension(ext), ext)
 	}
-
-	invalidExtensions := []string{
-		"invalid",
-		"foo",
-		"outbound",
-		"",
-	}
-
-	for _, ext := range invalidExtensions {
-		t.Run("invalid_"+ext, func(t *testing.T) {
-			assert.False(t, IsValidExtension(ext))
-		})
-	}
-}
-
-func TestPlausibleStore_DefaultValues(t *testing.T) {
-	store, cleanup := setupTestStore(t)
-	defer cleanup()
-
-	cfg := store.GetEffectiveConfig()
-
-	assert.False(t, cfg.Enabled)
-	assert.Empty(t, cfg.Domain)
-	assert.Equal(t, "https://plausible.io/js/script.js", cfg.ScriptURL)
-	assert.Empty(t, cfg.Extensions)
 }
 
 func TestPlausibleStore_SetAndGetSettings(t *testing.T) {

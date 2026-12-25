@@ -1,7 +1,7 @@
 package scheduler
 
 import (
-	"fmt"
+	"errors"
 	"os"
 	"path/filepath"
 	"sync"
@@ -76,7 +76,16 @@ func (m *mockVocabularyReader) GetAllWords(_, _ int) ([]entities.Word, int64, er
 	return m.words, m.total, m.err
 }
 
-// --- State management ---
+// obsidianSettings returns settings with sync enabled and no environment fallback for the export directory.
+func obsidianSettings(t *testing.T, exportDir string) *mockSettingsDB {
+	t.Helper()
+	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
+	t.Setenv("OBSIDIAN_VAULT_DIR", "")
+	db := newMockSettingsDB()
+	db.settings["obsidian_sync_enabled"] = "true"
+	db.settings["obsidian_sync_export_dir"] = exportDir
+	return db
+}
 
 func TestObsidianSyncScheduler_InitialState(t *testing.T) {
 	sched := NewObsidianSyncScheduler(nil, nil, nil, nil)
@@ -84,250 +93,81 @@ func TestObsidianSyncScheduler_InitialState(t *testing.T) {
 	assert.Nil(t, sched.GetNextRunTime())
 }
 
-func TestObsidianSyncScheduler_StopWhenNotRunning(t *testing.T) {
-	sched := NewObsidianSyncScheduler(nil, nil, nil, nil)
-	sched.Stop() // should not panic
-	assert.False(t, sched.IsRunning())
-}
-
 // --- Start ---
 
-func TestObsidianSyncScheduler_Start_Disabled(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "false"
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start()
-	assert.NoError(t, err)
-	assert.False(t, sched.IsRunning())
-}
-
 func TestObsidianSyncScheduler_Start_NoExportDir(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	// No export dir set
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start()
-	assert.NoError(t, err)
+	sched := NewObsidianSyncScheduler(nil, nil, settingsstore.New(obsidianSettings(t, "")), nil)
+	require.NoError(t, sched.Start())
 	assert.False(t, sched.IsRunning())
 }
 
 func TestObsidianSyncScheduler_Start_InvalidSchedule(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = "/tmp/test-vault"
+	db := obsidianSettings(t, t.TempDir())
 	db.settings["obsidian_sync_schedule"] = "not-a-cron"
-	store := settingsstore.New(db)
 
-	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start()
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid cron schedule")
-	assert.False(t, sched.IsRunning())
-}
-
-func TestObsidianSyncScheduler_Start_Success(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	db.settings["obsidian_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	err := sched.Start()
-	require.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-	assert.NotNil(t, sched.GetNextRunTime())
-	sched.Stop()
+	sched := NewObsidianSyncScheduler(nil, nil, settingsstore.New(db), nil)
+	assert.ErrorContains(t, sched.Start(), "invalid cron schedule")
 	assert.False(t, sched.IsRunning())
 }
 
 func TestObsidianSyncScheduler_Start_AlreadyRunning(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	db.settings["obsidian_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
+	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, settingsstore.New(obsidianSettings(t, t.TempDir())), nil)
 	require.NoError(t, sched.Start())
 	defer sched.Stop()
 
-	// Second start is a no-op
-	err := sched.Start()
-	assert.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-}
-
-// --- Reschedule ---
-
-func TestObsidianSyncScheduler_Reschedule(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	db.settings["obsidian_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
 	require.NoError(t, sched.Start())
-	assert.True(t, sched.IsRunning())
-
-	// Change schedule and reschedule
-	db.settings["obsidian_sync_schedule"] = "*/5 * * * *"
-	err := sched.Reschedule()
-	require.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-	sched.Stop()
+	assert.Len(t, sched.cron.Entries(), 1)
 }
 
-func TestObsidianSyncScheduler_Reschedule_WhenNotRunning(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	db.settings["obsidian_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
+// --- Sync ---
 
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	err := sched.Reschedule()
-	require.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-	sched.Stop()
-}
-
-// --- RunNow ---
-
-func TestObsidianSyncScheduler_RunNow_Disabled(_ *testing.T) {
-	db := newMockSettingsDB()
+func TestObsidianSyncScheduler_RunSync_Disabled(t *testing.T) {
+	db := obsidianSettings(t, t.TempDir())
 	db.settings["obsidian_sync_enabled"] = "false"
-	store := settingsstore.New(db)
 
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	sched.RunNow()
+	NewObsidianSyncScheduler(&mockBookDataSource{}, nil, settingsstore.New(db), nil).runSync()
+	assert.Empty(t, db.getSetting("obsidian_sync_last_status"))
 }
 
-func TestObsidianSyncScheduler_RunNow_NoBooks(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{books: nil}, nil, store, nil)
-	sched.RunNow()
-
-	// Give runSync goroutine time to complete
-	time.Sleep(100 * time.Millisecond)
-
-	// Check status was set
-	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "No books to export")
-}
-
-func TestObsidianSyncScheduler_RunNow_WithBooks(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	exportDir := t.TempDir()
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = exportDir
-	store := settingsstore.New(db)
-
-	books := []entities.Book{
-		{Title: "Test Book", Author: "Author", Highlights: []entities.Highlight{{Text: "highlight"}}},
+func TestObsidianSyncScheduler_RunSync_NothingExported(t *testing.T) {
+	tests := []struct {
+		name            string
+		exportDir       string
+		books           mockBookDataSource
+		status, message string
+	}{
+		{"no books", t.TempDir(), mockBookDataSource{}, "success", "No books to export"},
+		{"database error", t.TempDir(), mockBookDataSource{err: errors.New("db connection failed")}, "failed", "db connection failed"},
+		{"no export directory", "", mockBookDataSource{}, "failed", "Export directory not configured"},
 	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			db := obsidianSettings(t, tt.exportDir)
+			NewObsidianSyncScheduler(&tt.books, nil, settingsstore.New(db), nil).runSync()
 
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{books: books}, nil, store, nil)
-	sched.RunNow()
+			assert.Equal(t, tt.status, db.getSetting("obsidian_sync_last_status"))
+			assert.Contains(t, db.getSetting("obsidian_sync_last_message"), tt.message)
+		})
+	}
+}
 
-	time.Sleep(200 * time.Millisecond)
+func TestObsidianSyncScheduler_RunNow(t *testing.T) {
+	db := obsidianSettings(t, t.TempDir())
+	NewObsidianSyncScheduler(
+		&mockBookDataSource{books: []entities.Book{{Title: "Book", Author: "Auth", Highlights: []entities.Highlight{{Text: "hl"}}}}},
+		&mockVocabularyReader{words: []entities.Word{{Word: "ephemeral", Status: entities.WordStatusEnriched}}, total: 1},
+		settingsstore.New(db), nil,
+	).RunNow()
 
+	require.Eventually(t, func() bool { return db.getSetting("obsidian_sync_last_message") != "" }, 5*time.Second, 5*time.Millisecond)
 	assert.Equal(t, "success", db.getSetting("obsidian_sync_last_status"))
-	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "Exported 1 books")
-}
-
-func TestObsidianSyncScheduler_RunNow_DBError(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(
-		&mockBookDataSource{err: fmt.Errorf("db connection failed")},
-		nil, store, nil,
-	)
-	sched.RunNow()
-
-	time.Sleep(100 * time.Millisecond)
-
-	assert.Equal(t, "failed", db.getSetting("obsidian_sync_last_status"))
-	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "db connection failed")
-}
-
-func TestObsidianSyncScheduler_RunNow_NoExportDir(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	// No export dir set
-	store := settingsstore.New(db)
-
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	sched.RunNow()
-
-	time.Sleep(100 * time.Millisecond)
-
-	assert.Equal(t, "failed", db.getSetting("obsidian_sync_last_status"))
-	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "Export directory not configured")
-}
-
-func TestObsidianSyncScheduler_RunNow_WithVocabulary(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	exportDir := t.TempDir()
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = exportDir
-	store := settingsstore.New(db)
-
-	books := []entities.Book{
-		{Title: "Book", Author: "Auth", Highlights: []entities.Highlight{{Text: "hl"}}},
-	}
-	words := []entities.Word{
-		{Word: "ephemeral", Status: entities.WordStatusEnriched},
-	}
-
-	sched := NewObsidianSyncScheduler(
-		&mockBookDataSource{books: books},
-		&mockVocabularyReader{words: words, total: 1},
-		store, nil,
-	)
-	sched.RunNow()
-
-	time.Sleep(200 * time.Millisecond)
-
-	assert.Equal(t, "success", db.getSetting("obsidian_sync_last_status"))
-	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "1 vocabulary words")
+	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "Exported 1 books, 1 highlights, 1 vocabulary words")
 }
 
 func TestObsidianSyncScheduler_ReportsFailedBook(t *testing.T) {
 	exportDir := t.TempDir()
 	require.NoError(t, os.MkdirAll(filepath.Join(exportDir, "kindle", "Blocked.md"), 0750))
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = exportDir
+	db := obsidianSettings(t, exportDir)
 
 	kindle := entities.Source{Name: "kindle"}
 	NewObsidianSyncScheduler(

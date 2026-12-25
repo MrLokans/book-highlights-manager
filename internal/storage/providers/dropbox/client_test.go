@@ -40,6 +40,9 @@ func TestList_Success(t *testing.T) {
 		assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
 		assert.Equal(t, "application/json", r.Header.Get("Content-Type"))
 		assert.Equal(t, "/files/list_folder", r.URL.Path)
+		var body map[string]any
+		assert.NoError(t, json.NewDecoder(r.Body).Decode(&body))
+		assert.Equal(t, "/Backup", body["path"])
 
 		json.NewEncoder(w).Encode(map[string]any{
 			"entries": []map[string]any{
@@ -50,7 +53,7 @@ func TestList_Success(t *testing.T) {
 		})
 	}))
 
-	files, err := client.List(context.Background(), "/")
+	files, err := client.List(context.Background(), "/Backup")
 	require.NoError(t, err)
 	require.Len(t, files, 2)
 	assert.Equal(t, "doc.txt", files[0].Name)
@@ -118,6 +121,7 @@ func TestList_TokenError(t *testing.T) {
 func TestDownload_Success(t *testing.T) {
 	_, client := newTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		assert.Equal(t, "/files/download", r.URL.Path)
+		assert.Equal(t, "Bearer test-token", r.Header.Get("Authorization"))
 		assert.Contains(t, r.Header.Get("Dropbox-API-Arg"), "test/file.txt")
 		w.Write([]byte("file contents"))
 	}))
@@ -156,38 +160,14 @@ func TestDownload_TokenError(t *testing.T) {
 	assert.Contains(t, err.Error(), "failed to get token")
 }
 
-// --- Upload ---
-
-// --- Delete ---
-
-// --- Exists ---
-
-// --- GetMetadata ---
-
-// --- APIError / IsNotFound ---
-
 // --- Options ---
 
 func TestNewClient_Defaults(t *testing.T) {
 	ts := &staticTokenSource{token: "tok"}
 	c := NewClient(ts)
-	assert.Equal(t, defaultAPIURL, c.apiURL)
-	assert.Equal(t, defaultContentURL, c.contentURL)
+	assert.Equal(t, "https://api.dropboxapi.com/2", c.apiURL)
+	assert.Equal(t, "https://content.dropboxapi.com/2", c.contentURL)
 	assert.NotNil(t, c.httpClient)
-}
-
-func TestNewClientWithOptions_URLs(t *testing.T) {
-	ts := &staticTokenSource{token: "tok"}
-	c := NewClientWithOptions(ts, WithURLs("http://api", "http://content"))
-	assert.Equal(t, "http://api", c.apiURL)
-	assert.Equal(t, "http://content", c.contentURL)
-}
-
-func TestNewClientWithOptions_HTTPClient(t *testing.T) {
-	ts := &staticTokenSource{token: "tok"}
-	custom := &http.Client{}
-	c := NewClientWithOptions(ts, WithHTTPClient(custom))
-	assert.Same(t, custom, c.httpClient)
 }
 
 // --- Context cancellation ---

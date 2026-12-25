@@ -1,27 +1,13 @@
 package moonreader
 
 import (
-	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
-
-func TestLocalDBAccessor_EnsureSchema(t *testing.T) {
-	// Create a temporary database
-	tempDir := t.TempDir()
-	dbPath := filepath.Join(tempDir, "test.db")
-
-	accessor, err := NewLocalDBAccessor(dbPath)
-	require.NoError(t, err)
-	defer accessor.Close()
-
-	// Verify the database file was created
-	_, err = os.Stat(dbPath)
-	assert.NoError(t, err)
-}
 
 func TestLocalDBAccessor_UpsertAndGetNotes(t *testing.T) {
 	tempDir := t.TempDir()
@@ -72,6 +58,7 @@ func TestLocalDBAccessor_UpsertAndGetNotes(t *testing.T) {
 	assert.Equal(t, "1", retrieved[0].ExternalID)
 	assert.Equal(t, "Test Book", retrieved[0].BookTitle)
 	assert.Equal(t, "Highlighted text", retrieved[0].Original)
+	assert.Equal(t, time.Date(2023, 11, 14, 22, 13, 20, 0, time.UTC), retrieved[0].Time.UTC())
 	assert.True(t, retrieved[0].Underline)
 	assert.False(t, retrieved[0].Strikethrough)
 

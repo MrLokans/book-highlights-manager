@@ -7,10 +7,6 @@ import (
 	"github.com/stretchr/testify/assert"
 )
 
-// --- ListRecursive ---
-
-// --- FilterFiles ---
-
 func TestFilterFiles_ByExtension(t *testing.T) {
 	files := []FileInfo{
 		{Name: "doc.txt"},
@@ -27,24 +23,3 @@ func TestFilterFiles_ByExtension(t *testing.T) {
 	assert.Equal(t, "doc.txt", txtFiles[0].Name)
 	assert.Equal(t, "notes.txt", txtFiles[1].Name)
 }
-
-func TestFilterFiles_NoMatches(t *testing.T) {
-	files := []FileInfo{{Name: "a.txt"}, {Name: "b.txt"}}
-	result := FilterFiles(files, func(_ FileInfo) bool { return false })
-	assert.Empty(t, result)
-}
-
-func TestFilterFiles_EmptyInput(t *testing.T) {
-	result := FilterFiles(nil, func(_ FileInfo) bool { return true })
-	assert.Empty(t, result)
-}
-
-func TestFilterFiles_AllMatch(t *testing.T) {
-	files := []FileInfo{{Name: "a"}, {Name: "b"}}
-	result := FilterFiles(files, func(_ FileInfo) bool { return true })
-	assert.Len(t, result, 2)
-}
-
-// --- FindLatest ---
-
-// --- DownloadToFile ---

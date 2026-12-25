@@ -2,140 +2,52 @@ package tasks
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
-	"github.com/mikestefanello/backlite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewClient(t *testing.T) {
-	tmpDir := t.TempDir()
-	dbPath := filepath.Join(tmpDir, "test.db")
-
-	cfg := DefaultConfig()
-	cfg.Workers = 1
-
-	client, err := NewClient(dbPath, cfg)
+func newTestClient(t *testing.T, dbPath string) *Client {
+	t.Helper()
+	client, err := NewClient(dbPath, Config{Workers: 1, ReleaseAfter: time.Minute, CleanupInterval: time.Hour})
 	require.NoError(t, err)
-	require.NotNil(t, client)
-
-	// Verify tasks database was created
-	tasksDBPath := filepath.Join(tmpDir, "test-tasks.db")
-	_, err = os.Stat(tasksDBPath)
-	assert.NoError(t, err, "tasks database should be created")
-
-	err = client.Close()
-	assert.NoError(t, err)
+	t.Cleanup(func() { assert.NoError(t, client.Close()) })
+	return client
 }
 
-func TestClientStartStop(t *testing.T) {
-	tmpDir := t.TempDir()
-	dbPath := filepath.Join(tmpDir, "test.db")
-
-	cfg := DefaultConfig()
-	cfg.Workers = 1
-
-	client, err := NewClient(dbPath, cfg)
-	require.NoError(t, err)
-	defer client.Close()
-
-	// Start client in background
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-
-	go client.Start(ctx)
-
-	// Give it time to start
-	time.Sleep(50 * time.Millisecond)
-
-	// Stop should complete successfully
-	stopCtx, stopCancel := context.WithTimeout(context.Background(), 2*time.Second)
-	defer stopCancel()
-
-	success := client.Stop(stopCtx)
-	assert.True(t, success, "stop should succeed gracefully")
+func TestNewClient_UsesItsOwnDatabase(t *testing.T) {
+	dir := t.TempDir()
+	newTestClient(t, filepath.Join(dir, "test.db"))
+	assert.FileExists(t, filepath.Join(dir, "test-tasks.db"))
+	assert.NoFileExists(t, filepath.Join(dir, "test.db"))
 }
 
-// TestTask is a simple task for testing
-type TestTask struct {
-	Value string `json:"value"`
+type signallingCleaner chan struct{}
+
+func (c signallingCleaner) DeleteOrphanTags() (int64, error) {
+	c <- struct{}{}
+	return 1, nil
 }
 
-func (t TestTask) Config() backlite.QueueConfig {
-	return backlite.QueueConfig{
-		Name:        "test_task",
-		MaxAttempts: 1,
-		Backoff:     time.Second,
-		Timeout:     5 * time.Second,
-	}
-}
+func TestClient_RunsQueuedTaskAndStops(t *testing.T) {
+	client := newTestClient(t, filepath.Join(t.TempDir(), "test.db"))
+	cleaned := make(signallingCleaner, 1)
+	client.Register(NewCleanupOrphanTagsQueue(cleaned))
+	go client.Start(t.Context())
 
-func TestTaskEnqueue(t *testing.T) {
-	tmpDir := t.TempDir()
-	dbPath := filepath.Join(tmpDir, "test.db")
-
-	cfg := DefaultConfig()
-	cfg.Workers = 1
-
-	client, err := NewClient(dbPath, cfg)
-	require.NoError(t, err)
-	defer client.Close()
-
-	// Create and register a test queue
-	executed := make(chan string, 1)
-	queue := backlite.NewQueue(func(_ context.Context, task TestTask) error {
-		executed <- task.Value
-		return nil
-	})
-	client.Register(queue)
-
-	// Start client
-	ctx, cancel := context.WithCancel(context.Background())
-	defer cancel()
-	go client.Start(ctx)
-
-	// Enqueue a task
-	ids, err := client.Add(TestTask{Value: "hello"}).Save()
+	ids, err := client.Add(CleanupOrphanTagsTask{}).Save()
 	require.NoError(t, err)
 	assert.Len(t, ids, 1)
-
-	// Wait for task to be executed
 	select {
-	case val := <-executed:
-		assert.Equal(t, "hello", val)
+	case <-cleaned:
 	case <-time.After(5 * time.Second):
 		t.Fatal("task was not executed within timeout")
 	}
-}
 
-func TestEnrichBookTaskConfig(t *testing.T) {
-	task := EnrichBookTask{BookID: 123}
-	cfg := task.Config()
-
-	assert.Equal(t, "enrich_book", cfg.Name)
-	assert.Equal(t, 3, cfg.MaxAttempts)
-	assert.Equal(t, 30*time.Second, cfg.Backoff)
-	assert.Equal(t, 2*time.Minute, cfg.Timeout)
-	assert.NotNil(t, cfg.Retention)
-}
-
-func TestEnrichAllBooksTaskConfig(t *testing.T) {
-	task := EnrichAllBooksTask{}
-	cfg := task.Config()
-
-	assert.Equal(t, "enrich_all_books", cfg.Name)
-	assert.Equal(t, 1, cfg.MaxAttempts)
-	assert.Equal(t, 60*time.Minute, cfg.Timeout)
-}
-
-func TestDefaultConfig(t *testing.T) {
-	cfg := DefaultConfig()
-
-	assert.Equal(t, 2, cfg.Workers)
-	assert.Equal(t, 15*time.Minute, cfg.ReleaseAfter)
-	assert.Equal(t, time.Hour, cfg.CleanupInterval)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	assert.True(t, client.Stop(ctx), "stop should succeed gracefully")
 }

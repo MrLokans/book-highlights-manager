@@ -12,16 +12,17 @@ import (
 )
 
 func TestReschedule_ReplacesOldSchedule(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
+	db := obsidianSettings(t, t.TempDir())
 	db.settings["obsidian_sync_schedule"] = "0 * * * *"
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, settingsstore.New(db), nil)
 
 	require.NoError(t, sched.Reschedule())
+	db.settings["obsidian_sync_schedule"] = "5 3 1 1 *"
 	require.NoError(t, sched.Reschedule())
 	assert.Len(t, sched.cron.Entries(), 1)
-	assert.NotNil(t, sched.GetNextRunTime())
+	next := sched.GetNextRunTime()
+	require.NotNil(t, next)
+	assert.Equal(t, "01-01 03:05", next.Format("01-02 15:04"))
 
 	db.settings["obsidian_sync_enabled"] = "false"
 	require.NoError(t, sched.Reschedule())

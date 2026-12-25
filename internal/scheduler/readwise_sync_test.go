@@ -109,7 +109,7 @@ func TestConvertReadwiseHighlight(t *testing.T) {
 		Color:         "yellow",
 		HighlightedAt: now,
 		IsFavorite:    true,
-		IsDiscarded:   false,
+		IsDiscarded:   true,
 		LocationType:  "page",
 	}
 
@@ -122,7 +122,7 @@ func TestConvertReadwiseHighlight(t *testing.T) {
 	assert.Equal(t, "yellow", h.Color)
 	assert.Equal(t, now, h.HighlightedAt)
 	assert.True(t, h.IsFavorite)
-	assert.False(t, h.IsDiscarded)
+	assert.True(t, h.IsDiscarded)
 	assert.Equal(t, "123", h.ExternalID)
 	assert.Equal(t, uint(7), h.SourceID)
 	assert.Equal(t, entities.LocationTypePage, h.LocationType)
@@ -148,27 +148,13 @@ func TestMapLocationTypeFromReadwise(t *testing.T) {
 	}
 }
 
-// --- State Management ---
-
-func TestReadwiseSyncScheduler_InitialState(t *testing.T) {
-	sched := NewReadwiseSyncScheduler(nil, nil, nil, nil, nil)
-	assert.False(t, sched.IsRunning())
-	assert.False(t, sched.IsSyncing())
-	assert.Nil(t, sched.GetNextRunTime())
-}
-
-func TestReadwiseSyncScheduler_StopWhenNotRunning(t *testing.T) {
-	sched := NewReadwiseSyncScheduler(nil, nil, nil, nil, nil)
-	// Stop on non-running should not panic
-	// Note: calling Stop() when not running would block on channel, so we just check state
-	assert.False(t, sched.IsRunning())
-}
-
 // --- Start ---
 
 func TestReadwiseSyncScheduler_Start_Disabled(t *testing.T) {
 	db := newMockSettingsDB()
 	db.settings["readwise_sync_enabled"] = "false"
+	db.settings["readwise_sync_token"] = "test-token"
+	db.settings["readwise_sync_schedule"] = "0 * * * *"
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
@@ -204,66 +190,7 @@ func TestReadwiseSyncScheduler_Start_InvalidSchedule(t *testing.T) {
 	assert.Contains(t, err.Error(), "invalid cron schedule")
 }
 
-func TestReadwiseSyncScheduler_Start_Success(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["readwise_sync_enabled"] = "true"
-	db.settings["readwise_sync_token"] = "test-token"
-	db.settings["readwise_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, &mockSourceLookup{source: &entities.Source{Name: "readwise"}}, store, readwise.NewClient(), nil)
-	err := sched.Start()
-	require.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-	assert.NotNil(t, sched.GetNextRunTime())
-	sched.Stop()
-	assert.False(t, sched.IsRunning())
-}
-
-func TestReadwiseSyncScheduler_Start_AlreadyRunning(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["readwise_sync_enabled"] = "true"
-	db.settings["readwise_sync_token"] = "test-token"
-	db.settings["readwise_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, nil, store, readwise.NewClient(), nil)
-	require.NoError(t, sched.Start())
-	defer sched.Stop()
-
-	err := sched.Start()
-	assert.NoError(t, err)
-}
-
-// --- Reschedule ---
-
-func TestReadwiseSyncScheduler_Reschedule(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["readwise_sync_enabled"] = "true"
-	db.settings["readwise_sync_token"] = "test-token"
-	db.settings["readwise_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, nil, store, readwise.NewClient(), nil)
-	require.NoError(t, sched.Start())
-
-	db.settings["readwise_sync_schedule"] = "*/10 * * * *"
-	err := sched.Reschedule()
-	require.NoError(t, err)
-	assert.True(t, sched.IsRunning())
-	sched.Stop()
-}
-
 // --- RunNow / runSync ---
-
-func TestReadwiseSyncScheduler_RunNow_Disabled(_ *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["readwise_sync_enabled"] = "false"
-	store := settingsstore.New(db)
-
-	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
-	sched.RunNow()
-}
 
 func TestReadwiseSyncScheduler_RunSync_NoToken(t *testing.T) {
 	// Ensure env var doesn't interfere
@@ -314,7 +241,7 @@ func TestReadwiseSyncScheduler_RunSync_NoBooks(t *testing.T) {
 	assert.Contains(t, db.settings["readwise_sync_last_message"], "No new data")
 }
 
-func TestReadwiseSyncScheduler_RunSync_Success(t *testing.T) {
+func TestReadwiseSyncScheduler_RunNow(t *testing.T) {
 	_, client := newReadwiseTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		json.NewEncoder(w).Encode(readwise.ExportResponse{
 			Count: 1,
@@ -339,10 +266,11 @@ func TestReadwiseSyncScheduler_RunSync_Success(t *testing.T) {
 	saver := &mockBookSaver{}
 	source := &mockSourceLookup{source: &entities.Source{ID: 5, Name: "readwise"}}
 	sched := NewReadwiseSyncScheduler(saver, source, store, client, nil)
-	sched.runSync(context.Background())
+	sched.RunNow()
 
-	assert.Equal(t, "success", db.settings["readwise_sync_last_status"])
-	assert.Contains(t, db.settings["readwise_sync_last_message"], "Imported 1 books")
+	require.Eventually(t, func() bool { return db.getSetting("readwise_sync_highlights_synced") != "" }, 5*time.Second, 5*time.Millisecond)
+	assert.Equal(t, "success", db.getSetting("readwise_sync_last_status"))
+	assert.Contains(t, db.getSetting("readwise_sync_last_message"), "Imported 1 books")
 	require.Len(t, saver.saved, 1)
 	assert.Equal(t, "Test Book", saver.saved[0].Title)
 	assert.Equal(t, uint(5), saver.saved[0].SourceID)

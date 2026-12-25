@@ -22,14 +22,11 @@ type testTokenSource struct{}
 
 func (testTokenSource) Token(_ context.Context) (string, error) { return "test-token", nil }
 
-func backupZip(t *testing.T, dbContent string) []byte {
+func zipFiles(t *testing.T, files map[string]string) []byte {
 	t.Helper()
 	var buf bytes.Buffer
 	zw := zip.NewWriter(&buf)
-	for name, content := range map[string]string{
-		"com.flyersoft.moonreader/_names.list": "/data/other.file\n/data/" + DBManifestLocator + "\n",
-		"com.flyersoft.moonreader/2.tag":       dbContent,
-	} {
+	for name, content := range files {
 		w, err := zw.Create(name)
 		require.NoError(t, err)
 		_, err = w.Write([]byte(content))
@@ -37,6 +34,14 @@ func backupZip(t *testing.T, dbContent string) []byte {
 	}
 	require.NoError(t, zw.Close())
 	return buf.Bytes()
+}
+
+func backupZip(t *testing.T, dbContent string) []byte {
+	t.Helper()
+	return zipFiles(t, map[string]string{
+		"com.flyersoft.moonreader/_names.list": "/data/other.file\n/data/" + DBManifestLocator + "\n",
+		"com.flyersoft.moonreader/2.tag":       dbContent,
+	})
 }
 
 func TestIsBackupFile(t *testing.T) {

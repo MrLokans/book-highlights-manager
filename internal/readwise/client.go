@@ -245,7 +245,7 @@ func (c *Client) doExportRequest(ctx context.Context, url, token string) (*Expor
 	return &exportResp, nil
 }
 
-// retryBaseDelay is the base delay for retry backoff. Tests can override via overrideRetryDelay.
+// retryBaseDelay is the base delay for retry backoff; a variable so tests can shorten it.
 var retryBaseDelay = initialRetryDelay
 
 func calculateRetryDelay(attempt int) time.Duration {

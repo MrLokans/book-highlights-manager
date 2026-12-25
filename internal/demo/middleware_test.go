@@ -1,262 +1,75 @@
 package demo
 
 import (
-	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
 )
 
 func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-func TestNewMiddleware(t *testing.T) {
-	m := NewMiddleware(true)
-	if !m.IsEnabled() {
-		t.Error("Expected middleware to be enabled")
-	}
-
-	m = NewMiddleware(false)
-	if m.IsEnabled() {
-		t.Error("Expected middleware to be disabled")
-	}
-}
-
-func TestMiddleware_AllowsGETRequests(t *testing.T) {
-	m := NewMiddleware(true)
+// serve sends a request through m to a handler that accepts everything.
+func serve(m *Middleware, method, path string, header http.Header) *httptest.ResponseRecorder {
 	router := gin.New()
 	router.Use(m.Handler())
-	router.GET("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
+	router.Handle(method, path, func(c *gin.Context) { c.String(http.StatusOK, "OK") })
 
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
+	req := httptest.NewRequest(method, path, nil)
+	req.Header = header
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, req)
+	return w
+}
 
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
+func TestMiddleware_BlocksWrites(t *testing.T) {
+	tests := []struct {
+		enabled      bool
+		method, path string
+		want         int
+	}{
+		{true, http.MethodGet, "/test", http.StatusOK},
+		{true, http.MethodHead, "/test", http.StatusOK},
+		{true, http.MethodOptions, "/test", http.StatusOK},
+		{true, http.MethodPost, "/test", http.StatusForbidden},
+		{true, http.MethodPut, "/test", http.StatusForbidden},
+		{true, http.MethodPatch, "/test", http.StatusForbidden},
+		{true, http.MethodDelete, "/test", http.StatusForbidden},
+		{true, http.MethodPost, "/login", http.StatusOK},
+		{true, http.MethodPost, "/logout", http.StatusOK},
+		{true, http.MethodPost, "/auth/callback", http.StatusOK},
+		{false, http.MethodPost, "/test", http.StatusOK},
 	}
-	if w.Body.String() != "OK" {
-		t.Errorf("Expected body 'OK', got %s", w.Body.String())
+	for _, tt := range tests {
+		m := NewMiddleware(tt.enabled)
+		assert.Equal(t, tt.enabled, m.IsEnabled())
+		assert.Equal(t, tt.want, serve(m, tt.method, tt.path, http.Header{}).Code, "%s %s, enabled: %t", tt.method, tt.path, tt.enabled)
 	}
 }
 
-func TestMiddleware_BlocksPOSTRequests(t *testing.T) {
+func TestMiddleware_BlockedResponse(t *testing.T) {
 	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.POST("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
 
-	req := httptest.NewRequest(http.MethodPost, "/test", nil)
-	req.Header.Set("Accept", "application/json")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
+	w := serve(m, http.MethodPost, "/test", http.Header{"Accept": {"application/json"}})
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.JSONEq(t, `{"error": "This action is disabled in demo mode", "demo_mode": true}`, w.Body.String())
 
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403, got %d", w.Code)
-	}
-
-	var response map[string]any
-	if err := json.Unmarshal(w.Body.Bytes(), &response); err != nil {
-		t.Fatalf("Failed to parse response: %v", err)
-	}
-
-	if response["demo_mode"] != true {
-		t.Error("Expected demo_mode flag in response")
-	}
-}
-
-func TestMiddleware_BlocksPUTRequests(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.PUT("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-
-	req := httptest.NewRequest(http.MethodPut, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403, got %d", w.Code)
-	}
-}
-
-func TestMiddleware_BlocksDELETERequests(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.DELETE("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-
-	req := httptest.NewRequest(http.MethodDelete, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403, got %d", w.Code)
-	}
-}
-
-func TestMiddleware_AllowsHEADRequests(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.HEAD("/test", func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
-
-	req := httptest.NewRequest(http.MethodHead, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-}
-
-func TestMiddleware_AllowsOPTIONSRequests(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.OPTIONS("/test", func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
-
-	req := httptest.NewRequest(http.MethodOptions, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", w.Code)
-	}
-}
-
-func TestMiddleware_AllowsAuthEndpoints(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.POST("/login", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-	router.POST("/logout", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-	router.POST("/auth/callback", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-
-	testCases := []string{"/login", "/logout", "/auth/callback"}
-	for _, path := range testCases {
-		req := httptest.NewRequest(http.MethodPost, path, nil)
-		w := httptest.NewRecorder()
-		router.ServeHTTP(w, req)
-
-		if w.Code != http.StatusOK {
-			t.Errorf("Expected status 200 for %s, got %d", path, w.Code)
-		}
-	}
-}
-
-func TestMiddleware_DisabledAllowsAllRequests(t *testing.T) {
-	m := NewMiddleware(false)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.POST("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-
-	req := httptest.NewRequest(http.MethodPost, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Expected status 200 when disabled, got %d", w.Code)
-	}
-}
-
-func TestMiddleware_HTMXResponse(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.Handler())
-	router.POST("/test", func(c *gin.Context) {
-		c.String(http.StatusOK, "OK")
-	})
-
-	req := httptest.NewRequest(http.MethodPost, "/test", nil)
-	req.Header.Set("HX-Request", "true")
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusForbidden {
-		t.Errorf("Expected status 403, got %d", w.Code)
-	}
-
-	if w.Header().Get("HX-Reswap") != "none" {
-		t.Error("Expected HX-Reswap header to be 'none'")
-	}
-
-	if w.Header().Get("HX-Trigger") == "" {
-		t.Error("Expected HX-Trigger header to be set")
-	}
+	w = serve(m, http.MethodPost, "/test", http.Header{"Hx-Request": {"true"}})
+	assert.Equal(t, http.StatusForbidden, w.Code)
+	assert.Equal(t, "none", w.Header().Get("HX-Reswap"))
+	assert.JSONEq(t, `{"showToast": {"message": "This action is disabled in demo mode", "type": "warning"}}`, w.Header().Get("HX-Trigger"))
 }
 
 func TestMiddleware_InjectContext(t *testing.T) {
-	m := NewMiddleware(true)
-	router := gin.New()
-	router.Use(m.InjectContext())
-	router.GET("/test", func(c *gin.Context) {
-		val, exists := c.Get(ContextKeyDemoMode)
-		if !exists {
-			c.String(http.StatusInternalServerError, "context not set")
-			return
-		}
-		if val.(bool) {
-			c.String(http.StatusOK, "demo_enabled")
-		} else {
-			c.String(http.StatusOK, "demo_disabled")
-		}
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Body.String() != "demo_enabled" {
-		t.Errorf("Expected 'demo_enabled', got %s", w.Body.String())
-	}
-}
-
-func TestMiddleware_InjectContextDisabled(t *testing.T) {
-	m := NewMiddleware(false)
-	router := gin.New()
-	router.Use(m.InjectContext())
-	router.GET("/test", func(c *gin.Context) {
-		val, exists := c.Get(ContextKeyDemoMode)
-		if !exists {
-			c.String(http.StatusInternalServerError, "context not set")
-			return
-		}
-		if val.(bool) {
-			c.String(http.StatusOK, "demo_enabled")
-		} else {
-			c.String(http.StatusOK, "demo_disabled")
-		}
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	w := httptest.NewRecorder()
-	router.ServeHTTP(w, req)
-
-	if w.Body.String() != "demo_disabled" {
-		t.Errorf("Expected 'demo_disabled', got %s", w.Body.String())
+	for _, enabled := range []bool{true, false} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		NewMiddleware(enabled).InjectContext()(c)
+		got, exists := c.Get(ContextKeyDemoMode)
+		assert.True(t, exists)
+		assert.Equal(t, enabled, got)
 	}
 }

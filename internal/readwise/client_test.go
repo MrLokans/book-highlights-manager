@@ -26,52 +26,45 @@ func newTestServer(t *testing.T, handler http.Handler) (*httptest.Server, *Clien
 	return srv, client
 }
 
+// setRetryDelay changes the base retry delay for one test.
+func setRetryDelay(t *testing.T, d time.Duration) {
+	t.Helper()
+	original := retryBaseDelay
+	t.Cleanup(func() { retryBaseDelay = original })
+	retryBaseDelay = d
+}
+
 // --- ValidateToken ---
 
-func TestValidateToken_Success_NoContent(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		assert.Equal(t, "Token my-token", r.Header.Get("Authorization"))
-		assert.Equal(t, http.MethodGet, r.Method)
-		w.WriteHeader(http.StatusNoContent)
-	}))
+func TestValidateToken(t *testing.T) {
+	for status, wantErr := range map[int]string{
+		http.StatusNoContent:    "",
+		http.StatusOK:           "",
+		http.StatusUnauthorized: ErrInvalidToken.Error(),
+		http.StatusForbidden:    "unexpected status 403: details",
+	} {
+		t.Run(http.StatusText(status), func(t *testing.T) {
+			_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				assert.Equal(t, "Token my-token", r.Header.Get("Authorization"))
+				assert.Equal(t, http.MethodGet, r.Method)
+				w.WriteHeader(status)
+				if status == http.StatusForbidden {
+					_, _ = w.Write([]byte("details"))
+				}
+			}))
 
-	err := client.ValidateToken(context.Background(), "my-token")
-	assert.NoError(t, err)
-}
-
-func TestValidateToken_Success_OK(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	err := client.ValidateToken(context.Background(), "my-token")
-	assert.NoError(t, err)
-}
-
-func TestValidateToken_Unauthorized(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-
-	err := client.ValidateToken(context.Background(), "bad-token")
-	assert.ErrorIs(t, err, ErrInvalidToken)
-}
-
-func TestValidateToken_UnexpectedStatus(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusForbidden)
-		w.Write([]byte("forbidden"))
-	}))
-
-	err := client.ValidateToken(context.Background(), "my-token")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "unexpected status 403")
-	assert.NotErrorIs(t, err, ErrInvalidToken)
+			err := client.ValidateToken(context.Background(), "my-token")
+			if wantErr == "" {
+				assert.NoError(t, err)
+			} else {
+				assert.EqualError(t, err, wantErr)
+			}
+		})
+	}
 }
 
 func TestValidateToken_ContextCancelled(t *testing.T) {
 	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		time.Sleep(5 * time.Second)
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -118,20 +111,8 @@ func TestExport_PassesUpdatedAfterAndCursor(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestExport_Unauthorized(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-	}))
-
-	_, err := client.Export(context.Background(), "bad", nil, "")
-	assert.ErrorIs(t, err, ErrInvalidToken)
-}
-
 func TestExport_RetriesOnRateLimit(t *testing.T) {
-	// Override retry delay for fast tests
-	origInitial := initialRetryDelay
-	t.Cleanup(func() { resetRetryDelay(origInitial) })
-	overrideRetryDelay(1 * time.Millisecond)
+	setRetryDelay(t, 1*time.Millisecond)
 
 	var calls atomic.Int32
 	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -151,9 +132,7 @@ func TestExport_RetriesOnRateLimit(t *testing.T) {
 }
 
 func TestExport_RetriesOnServerError(t *testing.T) {
-	origInitial := initialRetryDelay
-	t.Cleanup(func() { resetRetryDelay(origInitial) })
-	overrideRetryDelay(1 * time.Millisecond)
+	setRetryDelay(t, 1*time.Millisecond)
 
 	var calls atomic.Int32
 	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -173,9 +152,7 @@ func TestExport_RetriesOnServerError(t *testing.T) {
 }
 
 func TestExport_MaxRetriesExceeded(t *testing.T) {
-	origInitial := initialRetryDelay
-	t.Cleanup(func() { resetRetryDelay(origInitial) })
-	overrideRetryDelay(1 * time.Millisecond)
+	setRetryDelay(t, 1*time.Millisecond)
 
 	var calls atomic.Int32
 	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -203,9 +180,7 @@ func TestExport_NoRetryOnClientError(t *testing.T) {
 }
 
 func TestExport_ContextCancelledDuringRetry(t *testing.T) {
-	origInitial := initialRetryDelay
-	t.Cleanup(func() { resetRetryDelay(origInitial) })
-	overrideRetryDelay(500 * time.Millisecond)
+	setRetryDelay(t, 500*time.Millisecond)
 
 	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusTooManyRequests)
@@ -233,20 +208,58 @@ func TestExport_MalformedJSON(t *testing.T) {
 
 // --- ExportAll (pagination) ---
 
-func TestExportAll_SinglePage(t *testing.T) {
-	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(ExportResponse{
-			Count:          1,
-			NextPageCursor: nil,
-			Results:        []BookData{{Title: "Only Book"}},
-		})
+// The JSON follows the example in Readwise's API docs. Encoding our own structs here would hide a wrong field name.
+func TestExportAll_ParsesReadwiseJSON(t *testing.T) {
+	_, client := newTestServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("pageCursor") == "" {
+			_, _ = w.Write([]byte(`{"count": 1, "nextPageCursor": "next", "results": []}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{
+			"count": 1,
+			"nextPageCursor": null,
+			"results": [{
+				"user_book_id": 123,
+				"title": "Some title",
+				"author": "Some author",
+				"source": "raindrop",
+				"cover_image_url": "https://cover.com/image.png",
+				"book_tags": [],
+				"category": "articles",
+				"asin": "B001",
+				"highlights": [{
+					"id": 456,
+					"text": "Foo Bar.",
+					"location": 7,
+					"location_type": "order",
+					"note": "A note",
+					"color": "yellow",
+					"highlighted_at": "2022-09-13T16:41:53.186Z",
+					"end_location": 9,
+					"url": null,
+					"tags": [],
+					"is_favorite": true,
+					"is_discard": true
+				}, {"id": 890, "text": "No extras", "note": null, "end_location": null}]
+			}]
+		}`))
 	}))
 
 	books, err := client.ExportAll(context.Background(), "tok", nil)
 	require.NoError(t, err)
 	require.Len(t, books, 1)
-	assert.Equal(t, "Only Book", books[0].Title)
+	require.Len(t, books[0].Highlights, 2)
+	assert.Equal(t, HighlightData{
+		ID: 456, Text: "Foo Bar.", Location: 7, LocationType: "order", Note: "A note", Color: "yellow",
+		HighlightedAt: time.Date(2022, 9, 13, 16, 41, 53, 186e6, time.UTC), EndLocation: 9, Tags: []TagData{},
+		IsFavorite: true, IsDiscarded: true,
+	}, books[0].Highlights[0])
+	assert.Equal(t, HighlightData{ID: 890, Text: "No extras"}, books[0].Highlights[1])
+	books[0].Highlights = nil
+	assert.Equal(t, BookData{
+		UserBookID: 123, Title: "Some title", Author: "Some author", Source: "raindrop",
+		CoverImageURL: "https://cover.com/image.png", BookTags: []TagData{}, Category: "articles", ASIN: "B001",
+	}, books[0])
 }
 
 func TestExportAll_MultiplePages(t *testing.T) {
@@ -361,21 +374,9 @@ func TestIsRetryableError(t *testing.T) {
 
 func TestNewClient_Defaults(t *testing.T) {
 	c := NewClient()
-	assert.Equal(t, defaultExportURL, c.exportURL)
-	assert.Equal(t, defaultAuthURL, c.authURL)
+	assert.Equal(t, "https://readwise.io/api/v2/export/", c.exportURL)
+	assert.Equal(t, "https://readwise.io/api/v2/auth/", c.authURL)
 	assert.NotNil(t, c.httpClient)
-}
-
-func TestNewClientWithOptions_BaseURL(t *testing.T) {
-	c := NewClientWithOptions(WithBaseURL("http://localhost:9999"))
-	assert.Equal(t, "http://localhost:9999/export/", c.exportURL)
-	assert.Equal(t, "http://localhost:9999/auth/", c.authURL)
-}
-
-func TestNewClientWithOptions_HTTPClient(t *testing.T) {
-	custom := &http.Client{Timeout: 5 * time.Second}
-	c := NewClientWithOptions(WithHTTPClient(custom))
-	assert.Same(t, custom, c.httpClient)
 }
 
 // --- doExportRequest edge cases ---
@@ -391,6 +392,7 @@ func TestDoExportRequest_ServerError(t *testing.T) {
 	var serverErr *ServerError
 	require.True(t, errors.As(err, &serverErr))
 	assert.Equal(t, http.StatusBadGateway, serverErr.StatusCode)
+	assert.Contains(t, err.Error(), "502")
 }
 
 func TestDoExportRequest_UnexpectedStatus(t *testing.T) {

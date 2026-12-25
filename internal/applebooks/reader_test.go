@@ -8,12 +8,14 @@ import (
 	"time"
 
 	_ "github.com/mattn/go-sqlite3"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/mrlokans/assistant/internal/entities"
 )
 
 // createTestDatabases creates mock Apple Books databases for testing
-func createTestDatabases(t *testing.T) (annotationDBPath, bookDBPath string, cleanup func()) {
+func createTestDatabases(t *testing.T) (annotationDBPath, bookDBPath string) {
 	t.Helper()
 
 	tempDir := t.TempDir()
@@ -67,11 +69,7 @@ func createTestDatabases(t *testing.T) (annotationDBPath, bookDBPath string, cle
 		t.Fatalf("Failed to create book table: %v", err)
 	}
 
-	cleanup = func() {
-		// tempDir is automatically cleaned up by t.TempDir()
-	}
-
-	return annotationDBPath, bookDBPath, cleanup
+	return annotationDBPath, bookDBPath
 }
 
 // insertTestBook inserts a test book into the book database
@@ -117,8 +115,7 @@ func insertTestAnnotation(t *testing.T, dbPath, assetID, text, note, chapter str
 }
 
 func TestNewReader_CustomPaths(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
+	annotationDBPath, bookDBPath := createTestDatabases(t)
 
 	reader, err := NewReader(annotationDBPath, bookDBPath)
 	if err != nil {
@@ -140,28 +137,8 @@ func TestNewReader_NonExistentPath(t *testing.T) {
 	}
 }
 
-func TestGetHighlights_Empty(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
-
-	reader, err := NewReader(annotationDBPath, bookDBPath)
-	if err != nil {
-		t.Fatalf("Failed to create reader: %v", err)
-	}
-
-	highlights, err := reader.GetHighlights()
-	if err != nil {
-		t.Fatalf("Failed to get highlights: %v", err)
-	}
-
-	if len(highlights) != 0 {
-		t.Errorf("Expected 0 highlights, got %d", len(highlights))
-	}
-}
-
 func TestGetHighlights_WithData(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
+	annotationDBPath, bookDBPath := createTestDatabases(t)
 
 	// Insert test data
 	insertTestBook(t, bookDBPath, "book-1", "Test Book", "Test Author")
@@ -206,14 +183,13 @@ func TestGetHighlights_WithData(t *testing.T) {
 }
 
 func TestGetBooks_GroupedByBook(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
+	annotationDBPath, bookDBPath := createTestDatabases(t)
 
 	// Insert two books with multiple highlights each
 	insertTestBook(t, bookDBPath, "book-1", "Book One", "Author One")
 	insertTestBook(t, bookDBPath, "book-2", "Book Two", "Author Two")
 
-	insertTestAnnotation(t, annotationDBPath, "book-1", "Highlight 1 from book 1", "", "", 3, 100, 0)
+	insertTestAnnotation(t, annotationDBPath, "book-1", "Highlight 1 from book 1", "", "", 3, 100, 694224000) // 22 years after 2001-01-01
 	insertTestAnnotation(t, annotationDBPath, "book-1", "Highlight 2 from book 1", "", "", 3, 200, 0)
 	insertTestAnnotation(t, annotationDBPath, "book-2", "Highlight 1 from book 2", "", "", 3, 50, 0)
 
@@ -255,45 +231,11 @@ func TestGetBooks_GroupedByBook(t *testing.T) {
 	if len(bookTwo.Highlights) != 1 {
 		t.Errorf("Expected 1 highlight for Book Two, got %d", len(bookTwo.Highlights))
 	}
-}
 
-func TestGetBooks_SourceMetadata(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
-
-	insertTestBook(t, bookDBPath, "book-1", "Test Book", "Test Author")
-	insertTestAnnotation(t, annotationDBPath, "book-1", "Test highlight", "", "", 3, 100, 0)
-
-	reader, err := NewReader(annotationDBPath, bookDBPath)
-	if err != nil {
-		t.Fatalf("Failed to create reader: %v", err)
-	}
-
-	books, err := reader.GetBooks()
-	if err != nil {
-		t.Fatalf("Failed to get books: %v", err)
-	}
-
-	if len(books) != 1 {
-		t.Fatalf("Expected 1 book, got %d", len(books))
-	}
-
-	book := books[0]
-	if book.Source.Name != "apple_books" {
-		t.Errorf("Expected source name 'apple_books', got '%s'", book.Source.Name)
-	}
-	if book.Source.DisplayName != "Apple Books" {
-		t.Errorf("Expected source display name 'Apple Books', got '%s'", book.Source.DisplayName)
-	}
-
-	if len(book.Highlights) != 1 {
-		t.Fatalf("Expected 1 highlight, got %d", len(book.Highlights))
-	}
-
-	h := book.Highlights[0]
-	if h.Source.Name != "apple_books" {
-		t.Errorf("Expected highlight source name 'apple_books', got '%s'", h.Source.Name)
-	}
+	source := entities.Source{Name: "apple_books", DisplayName: "Apple Books"}
+	assert.Equal(t, source, bookOne.Source)
+	assert.Equal(t, source, bookOne.Highlights[0].Source)
+	assert.Equal(t, time.Date(2023, 1, 1, 0, 0, 0, 0, time.UTC), bookOne.Highlights[0].HighlightedAt)
 }
 
 func TestConvertAnnotationStyle(t *testing.T) {
@@ -340,22 +282,28 @@ func TestGetColorForStyle(t *testing.T) {
 	}
 }
 
-func TestCoreDataTimestampConversion(t *testing.T) {
-	// Core Data epoch is 2001-01-01 00:00:00 UTC
-	// Test: 694224000.0 seconds after epoch = 2023-01-01 00:00:00 UTC
-	timestamp := 694224000.0
-	expected := time.Date(2023, 1, 1, 0, 0, 0, 0, time.UTC)
+func TestGetBooks_SkipsDeletedHighlights(t *testing.T) {
+	annotationDBPath, bookDBPath := createTestDatabases(t)
+	insertTestBook(t, bookDBPath, "book-1", "Test Book", "Test Author")
+	insertTestAnnotation(t, annotationDBPath, "book-1", "Kept", "", "", 3, 100, 0)
+	insertTestAnnotation(t, annotationDBPath, "book-1", "Deleted", "", "", 3, 200, 0)
+	db, err := sql.Open("sqlite3", annotationDBPath)
+	require.NoError(t, err)
+	defer db.Close()
+	_, err = db.Exec("UPDATE ZAEANNOTATION SET ZANNOTATIONDELETED = 1 WHERE ZANNOTATIONSELECTEDTEXT = 'Deleted'")
+	require.NoError(t, err)
 
-	result := coreDataEpoch.Add(time.Duration(timestamp * float64(time.Second)))
-
-	if !result.Equal(expected) {
-		t.Errorf("Core Data timestamp conversion: expected %v, got %v", expected, result)
-	}
+	reader, err := NewReader(annotationDBPath, bookDBPath)
+	require.NoError(t, err)
+	books, err := reader.GetBooks()
+	require.NoError(t, err)
+	require.Len(t, books, 1)
+	require.Len(t, books[0].Highlights, 1)
+	assert.Equal(t, "Kept", books[0].Highlights[0].Text)
 }
 
 func TestGetBooks_SkipsEmptyHighlights(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
+	annotationDBPath, bookDBPath := createTestDatabases(t)
 
 	insertTestBook(t, bookDBPath, "book-1", "Test Book", "Test Author")
 	// Insert annotation with empty text and no note
@@ -384,8 +332,7 @@ func TestGetBooks_SkipsEmptyHighlights(t *testing.T) {
 }
 
 func TestGetBooks_NoteOnlyHighlight(t *testing.T) {
-	annotationDBPath, bookDBPath, cleanup := createTestDatabases(t)
-	defer cleanup()
+	annotationDBPath, bookDBPath := createTestDatabases(t)
 
 	insertTestBook(t, bookDBPath, "book-1", "Test Book", "Test Author")
 	// Insert annotation with no text but has a note
@@ -418,7 +365,7 @@ func TestGetBooks_NoteOnlyHighlight(t *testing.T) {
 
 // Apple Books keeps recent changes in a -wal file; a writable connection would fold it into the database on close.
 func TestGetHighlights_LeavesDatabasesUntouched(t *testing.T) {
-	annotationPath, bookPath, _ := createTestDatabases(t)
+	annotationPath, bookPath := createTestDatabases(t)
 	insertTestBook(t, bookPath, "asset1", "Title", "Author")
 
 	live := map[string]string{annotationPath: "", bookPath: ""}

@@ -78,9 +78,4 @@ func TestConvertToEntities(t *testing.T) {
 		books := ConvertToEntities(notesByBook)
 		assert.Len(t, books, 0)
 	})
-
-	t.Run("returns empty for nil input", func(t *testing.T) {
-		books := ConvertToEntities(map[string][]*LocalNote{})
-		assert.Len(t, books, 0)
-	})
 }
