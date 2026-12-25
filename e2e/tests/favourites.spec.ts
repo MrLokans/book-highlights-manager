@@ -7,8 +7,9 @@ test.describe('Favourites', () => {
   test('favourited highlights appear on favourites page', async ({ authedPage }) => {
     await authedPage.goto('/favourites');
     await expect(authedPage.locator(Sel.pageTitle)).toContainText('Favourite');
-    const favCount = await authedPage.locator(Sel.favouriteHighlight).count();
-    expect(favCount).toBeGreaterThan(0);
+    const { artOfTesting, favouriteCollection } = SEED.books;
+    await expect(authedPage.locator(Sel.favouriteHighlight))
+      .toHaveCount(artOfTesting.favouritedHighlights + favouriteCollection.favouritedHighlights);
   });
 
   test('toggling favourite on book detail removes it from favourites page', async ({ authedPage }) => {

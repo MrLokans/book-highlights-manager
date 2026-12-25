@@ -6,7 +6,8 @@ import { navigateToBook, waitForSearchResponse } from '../helpers/navigation';
 test.describe('Tags', () => {
   test('book tags are visible on book detail page', async ({ authedPage }) => {
     await navigateToBook(authedPage, SEED.books.artOfTesting.title);
-    await expect(authedPage.locator(Sel.bookTagsSection)).toBeVisible();
+    await expect(authedPage.locator(Sel.bookTagsSection)).toContainText('fiction');
+    await expect(authedPage.locator(Sel.bookTagsSection)).toContainText('favourite');
   });
 
   test('tag filter on books page filters by tag', async ({ authedPage }) => {

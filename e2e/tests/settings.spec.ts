@@ -1,10 +1,13 @@
 import { test, expect } from '../helpers/fixtures';
 import { Sel } from '../helpers/selectors';
+import { join } from 'path';
 
 test.describe('Settings', () => {
-  test('settings page loads with current values', async ({ authedPage }) => {
+  test('settings page loads with current values', async ({ authedPage, app }) => {
     await authedPage.goto('/settings');
     await expect(authedPage.locator(Sel.pageTitle)).toHaveText('Settings');
+    // startApp points OBSIDIAN_EXPORT_DIR at this folder
+    await expect(authedPage.locator('#obsidian-export-dir')).toHaveValue(join(app.tmpDir, 'vault'));
     await authedPage.goto('/import');
     await expect(authedPage.locator(Sel.pageTitle)).toHaveText('Import');
     await expect(authedPage.locator(Sel.kindleFileInput)).toBeVisible();

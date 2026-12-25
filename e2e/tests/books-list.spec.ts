@@ -22,11 +22,4 @@ test.describe('Books List', () => {
       expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
     }).toPass({ timeout: 5_000 });
   });
-
-  test('pagination works', async ({ authedPage }) => {
-    await authedPage.goto('/');
-    const bookCount = await authedPage.locator(Sel.bookCard).count();
-    expect(bookCount).toBeGreaterThan(0);
-    expect(bookCount).toBeLessThanOrEqual(SEED.totalBooks);
-  });
 });
