@@ -50,8 +50,6 @@ func main() {
 		runCommand(cli.NewMoonReaderDropboxCommand(), args)
 	case "dropbox-auth":
 		runCommand(cli.NewDropboxAuthCommand(), args)
-	case "parse-markdown":
-		runCommand(cli.NewParseMarkdownCommand(), args)
 	case "applebooks-import":
 		runCommand(cli.NewAppleBooksImportCommand(), args)
 	case "kindle-import":
@@ -72,7 +70,6 @@ func printUsage() {
 	fmt.Fprintf(os.Stderr, "  moonreader-sync     Sync MoonReader highlights from local filesystem\n")
 	fmt.Fprintf(os.Stderr, "  moonreader-dropbox  Sync MoonReader highlights from Dropbox\n")
 	fmt.Fprintf(os.Stderr, "  dropbox-auth        Perform Dropbox OAuth flow to get access token\n")
-	fmt.Fprintf(os.Stderr, "  parse-markdown      Parse markdown files recursively from a directory\n")
 	fmt.Fprintf(os.Stderr, "  applebooks-import   Import highlights from Apple Books (macOS only)\n")
 	fmt.Fprintf(os.Stderr, "  kindle-import       Import highlights from Kindle 'My Clippings.txt'\n")
 	fmt.Fprintf(os.Stderr, "\nUse '%s <command> -h' for help on a specific command.\n", os.Args[0])
