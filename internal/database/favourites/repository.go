@@ -28,11 +28,15 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{db: db}
 }
 
-// SetHighlightFavourite updates the favourite status of a highlight.
+// SetHighlightFavourite updates the favourite status of a highlight, or returns gorm.ErrRecordNotFound.
 func (r *Repository) SetHighlightFavourite(highlightID uint, isFavourite bool) error {
-	return r.db.Model(&entities.Highlight{}).
+	result := r.db.Model(&entities.Highlight{}).
 		Where("id = ?", highlightID).
-		Update("is_favorite", isFavourite).Error
+		Update("is_favorite", isFavourite)
+	if result.Error == nil && result.RowsAffected == 0 {
+		return gorm.ErrRecordNotFound
+	}
+	return result.Error
 }
 
 // GetFavouriteHighlights returns all favourite highlights for a user with pagination.

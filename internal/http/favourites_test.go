@@ -127,3 +127,19 @@ func TestFavouritesController_FavouritesPage(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), "TEMPLATE:favourites")
 }
+
+func TestFavouritesController_MissingHighlight(t *testing.T) {
+	deps, cleanup := setupFavouritesTestDB(t)
+	defer cleanup()
+	controller := NewFavouritesController(deps.favRepo)
+	router := gin.New()
+	router.POST("/api/highlights/:id/favourite", controller.AddFavourite)
+	router.DELETE("/api/highlights/:id/favourite", controller.RemoveFavourite)
+
+	for _, method := range []string{http.MethodPost, http.MethodDelete} {
+		w := httptest.NewRecorder()
+		req, _ := http.NewRequest(method, "/api/highlights/999/favourite", nil)
+		router.ServeHTTP(w, req)
+		assert.Equal(t, http.StatusNotFound, w.Code, method)
+	}
+}
