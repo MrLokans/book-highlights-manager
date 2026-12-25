@@ -7,6 +7,8 @@ import (
 	"time"
 
 	"github.com/mrlokans/assistant/internal/entities"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 // Test fixtures are adapted from https://github.com/biokraft/kindle2readwise/tree/main/tests/fixtures
@@ -471,4 +473,15 @@ func TestParseLocationRange(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestParser_ByteOrderMarkIsNotPartOfTheTitle(t *testing.T) {
+	entry := "\ufeffBook (Author)\r\n- Your Highlight on page 1 | location 1-2 | Added on Monday, January 1, 2024 10:00:00 AM\r\n\r\nFirst\r\n==========\r\n"
+	second := strings.Replace(strings.TrimPrefix(entry, "\ufeff"), "First", "Second", 1)
+
+	books, err := NewParser().Parse(strings.NewReader(entry + second))
+	require.NoError(t, err)
+	require.Len(t, books, 1)
+	assert.Equal(t, "Book", books[0].Title)
+	assert.Len(t, books[0].Highlights, 2)
 }

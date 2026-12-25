@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Kindle imports no longer put the first highlight of a file in a separate copy of its book. After importing the file again, delete the leftover copy by hand.
+
 ## [1.1.1] - 2026-12-25
 
 ### Fixed

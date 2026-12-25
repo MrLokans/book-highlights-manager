@@ -130,7 +130,8 @@ func (p *Parser) parseEntry(lines []string) (*ClippingEntry, error) {
 	}
 
 	// First line: Title (Author) or just Title
-	titleLine := strings.TrimSpace(lines[0])
+	// Kindle starts the file, and sometimes single entries, with a byte order mark
+	titleLine := strings.TrimSpace(strings.TrimPrefix(lines[0], "\ufeff"))
 	if titleLine == "" {
 		return nil, fmt.Errorf("empty title line")
 	}
