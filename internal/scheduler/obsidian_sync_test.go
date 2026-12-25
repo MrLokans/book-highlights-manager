@@ -2,6 +2,8 @@ package scheduler
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"sync"
 	"testing"
 	"time"
@@ -318,4 +320,23 @@ func TestObsidianSyncScheduler_RunNow_WithVocabulary(t *testing.T) {
 
 	assert.Equal(t, "success", db.getSetting("obsidian_sync_last_status"))
 	assert.Contains(t, db.getSetting("obsidian_sync_last_message"), "1 vocabulary words")
+}
+
+func TestObsidianSyncScheduler_ReportsFailedBook(t *testing.T) {
+	exportDir := t.TempDir()
+	require.NoError(t, os.MkdirAll(filepath.Join(exportDir, "kindle", "Blocked.md"), 0750))
+	db := newMockSettingsDB()
+	db.settings["obsidian_sync_enabled"] = "true"
+	db.settings["obsidian_sync_export_dir"] = exportDir
+
+	kindle := entities.Source{Name: "kindle"}
+	NewObsidianSyncScheduler(
+		&mockBookDataSource{books: []entities.Book{{Title: "Blocked", Source: kindle}, {Title: "Good", Source: kindle}}},
+		&mockVocabularyReader{words: []entities.Word{{Word: "ephemeral"}}, total: 1},
+		settingsstore.New(db), nil,
+	).runSync()
+
+	assert.Equal(t, "failed", db.getSetting("obsidian_sync_last_status"))
+	assert.Equal(t, "Exported 1 of 2 books; failed: Blocked", db.getSetting("obsidian_sync_last_message"))
+	assert.FileExists(t, filepath.Join(exportDir, "vocabulary.md"))
 }

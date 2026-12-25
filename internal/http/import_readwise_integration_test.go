@@ -124,7 +124,7 @@ func TestReadwiseIntegration(t *testing.T) {
 		// Verify response
 		assert.Equal(t, 200, response.Code)
 
-		var result ReadwiseImportResponse
+		var result exporters.ExportResult
 		err = json.NewDecoder(response.Body).Decode(&result)
 		require.NoError(t, err)
 

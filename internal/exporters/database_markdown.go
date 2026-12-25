@@ -34,7 +34,7 @@ func (exporter *DatabaseMarkdownExporter) Export(books []entities.Book) (ExportR
 		added, err := exporter.saver.ImportBook(book)
 		if err != nil {
 			slog.Error("Failed to save book to database", "title", book.Title, "author", book.Author, "error", err)
-			result.BooksFailed++
+			result.addFailure(book.Title)
 			continue
 		}
 		// SaveBook leaves ID unset for permanently deleted books it skipped.
@@ -56,11 +56,8 @@ func (exporter *DatabaseMarkdownExporter) Export(books []entities.Book) (ExportR
 			return result, fmt.Errorf("failed to export to markdown: %w", err)
 		}
 	} else {
-		if markdownResult.BooksFailed > 0 {
-			result.BooksFailed += markdownResult.BooksFailed
-		}
-		if markdownResult.HighlightsFailed > 0 {
-			result.HighlightsFailed += markdownResult.HighlightsFailed
+		for _, title := range markdownResult.FailedTitles {
+			result.addFailure(title)
 		}
 	}
 

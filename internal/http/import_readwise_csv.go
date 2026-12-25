@@ -89,6 +89,7 @@ func (c *ReadwiseCSVImportController) Import(ctx *gin.Context) {
 	exportResult, exportErr := importBooks(ctx, c.exporter, c.auditService, "readwise_csv", "Readwise CSV", books)
 	result.HighlightsImported = exportResult.HighlightsProcessed
 	result.HighlightsAdded = exportResult.HighlightsAdded
+	result.Errors = append(result.Errors, failureWarnings(exportResult)...)
 
 	if exportErr != nil {
 		result.Errors = append(result.Errors, fmt.Sprintf("Export error: %v", exportErr))

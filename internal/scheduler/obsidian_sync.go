@@ -131,6 +131,14 @@ func (s *ObsidianSyncScheduler) runSync() {
 		}
 	}
 
+	if failures := result.Failures(); failures != nil {
+		errMsg := fmt.Sprintf("Exported %d of %d books; failed: %s", result.BooksProcessed, len(books), exporters.SummarizeTitles(result.FailedTitles))
+		slog.Error("Obsidian sync incomplete", "error", errMsg)
+		_ = s.settingsStore.SetObsidianSyncStatus("failed", errMsg)
+		s.logAudit(errMsg, failures)
+		return
+	}
+
 	duration := time.Since(startTime)
 	successMsg := fmt.Sprintf("Exported %d books, %d highlights, %d vocabulary words in %v",
 		result.BooksProcessed, result.HighlightsProcessed, wordCount, duration.Round(time.Millisecond))

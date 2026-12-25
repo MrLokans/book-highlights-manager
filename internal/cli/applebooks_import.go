@@ -2,6 +2,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -150,20 +151,21 @@ func (cmd *AppleBooksImportCommand) Run() error {
 	}
 	defer db.Close()
 
-	importBooksToDatabase(db, books, cmd.Verbose)
+	err = importBooksToDatabase(db, books, cmd.Verbose)
 
 	// Export to markdown if -output was specified
 	if cmd.ExportMarkdown {
-		if err := cmd.exportToMarkdown(books); err != nil {
-			return err
-		}
+		err = errors.Join(err, cmd.exportToMarkdown(books))
+	}
+	if err != nil {
+		return err
 	}
 
 	fmt.Println("\n✅ Import complete!")
 	return nil
 }
 
-func importBooksToDatabase(db *database.Database, books []entities.Book, verbose bool) {
+func importBooksToDatabase(db *database.Database, books []entities.Book, verbose bool) error {
 	fmt.Println("\n📥 Importing books to database...")
 
 	sourcesRepo := sources.NewRepository(db.DB)
@@ -202,6 +204,10 @@ func importBooksToDatabase(db *database.Database, books []entities.Book, verbose
 		}
 		fmt.Printf("  ❌ %s\n", errMsg)
 	}
+	if len(importErrors) > 0 {
+		return fmt.Errorf("%d of %d books failed to save", len(importErrors), len(books))
+	}
+	return nil
 }
 
 func (cmd *AppleBooksImportCommand) exportToMarkdown(books []entities.Book) error {
@@ -218,8 +224,5 @@ func (cmd *AppleBooksImportCommand) exportToMarkdown(books []entities.Book) erro
 	}
 
 	fmt.Printf("📄 Exported %d books to markdown\n", result.BooksProcessed)
-	if result.BooksFailed > 0 {
-		fmt.Printf("⚠️  %d books failed to export\n", result.BooksFailed)
-	}
-	return nil
+	return result.Failures()
 }

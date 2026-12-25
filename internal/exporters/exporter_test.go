@@ -327,6 +327,43 @@ func setupTestDatabase(t *testing.T) (*books.Repository, func()) {
 	return booksRepo, cleanup
 }
 
+// blockedBook returns a book whose note can't be written: a directory has its name.
+func blockedBook(t *testing.T, exportDir string) entities.Book {
+	t.Helper()
+	require.NoError(t, os.MkdirAll(filepath.Join(exportDir, "kindle", "Blocked.md"), 0750))
+	return entities.Book{Title: "Blocked", Author: "A", Source: entities.Source{Name: "kindle"}, Highlights: []entities.Highlight{{Text: "x"}}}
+}
+
+func TestMarkdownExporter_ContinuesPastFailingBook(t *testing.T) {
+	dir := t.TempDir()
+	good := entities.Book{Title: "Good", Author: "A", Source: entities.Source{Name: "kindle"}, Highlights: []entities.Highlight{{Text: "y"}}}
+
+	result, err := NewMarkdownExporter(dir).Export([]entities.Book{blockedBook(t, dir), good})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.BooksProcessed)
+	assert.Equal(t, 1, result.HighlightsProcessed)
+	assert.Equal(t, 1, result.BooksFailed)
+	assert.FileExists(t, filepath.Join(dir, "kindle", "Good.md"))
+}
+
+func TestGenerateMarkdown_SortsTags(t *testing.T) {
+	book := &entities.Book{Title: "T", Tags: []entities.Tag{{Name: "zen"}, {Name: "art"}, {Name: "code"}, {Name: "maps"}}}
+	assert.Contains(t, GenerateMarkdown(book), "tags: [art, books, code, highlights, maps, zen]\n")
+}
+
+func TestDatabaseMarkdownExporter_ReportsUnwrittenBook(t *testing.T) {
+	repo, cleanup := setupTestDatabase(t)
+	defer cleanup()
+	dir := t.TempDir()
+
+	result, err := NewDatabaseMarkdownExporter(repo, dir).Export([]entities.Book{blockedBook(t, dir)})
+
+	require.NoError(t, err)
+	assert.Equal(t, 1, result.BooksProcessed, "saved to the database")
+	assert.Equal(t, 1, result.BooksFailed, "note not written")
+}
+
 func TestDatabaseMarkdownExporter(t *testing.T) {
 	t.Run("NewDatabaseMarkdownExporter initializes correctly", func(t *testing.T) {
 		repo, cleanup := setupTestDatabase(t)

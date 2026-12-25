@@ -144,6 +144,7 @@ func (c *AppleBooksImportController) Import(ctx *gin.Context) {
 		BooksImported:      result.BooksProcessed,
 		HighlightsImported: result.HighlightsProcessed,
 		HighlightsAdded:    result.HighlightsAdded,
+		Errors:             failureWarnings(result),
 	})
 }
 

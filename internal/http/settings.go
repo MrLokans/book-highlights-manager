@@ -327,6 +327,7 @@ func (c *SettingsController) ImportMoonReaderBackup(ctx *gin.Context) {
 		Added:         exportResult.HighlightsAdded,
 		BooksImported: exportResult.BooksProcessed,
 		BooksExported: exportResult.BooksProcessed,
+		Errors:        failureWarnings(exportResult),
 	})
 }
 

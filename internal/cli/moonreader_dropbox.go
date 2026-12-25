@@ -352,5 +352,5 @@ func (cmd *MoonReaderDropboxCommand) exportToMarkdown(accessor *moonreader.Local
 
 	fmt.Printf("Exported %d books with %d highlights\n", result.BooksProcessed, result.HighlightsProcessed)
 
-	return nil
+	return result.Failures()
 }

@@ -4,6 +4,7 @@ import (
 	"html/template"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -93,6 +94,7 @@ func collectBookTags(v any) []TagInfo {
 	for _, tag := range tagMap {
 		tags = append(tags, tag)
 	}
+	slices.SortFunc(tags, func(a, b TagInfo) int { return strings.Compare(a.Name, b.Name) })
 	return tags
 }
 

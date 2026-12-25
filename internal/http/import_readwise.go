@@ -33,15 +33,6 @@ type ReadwiseImportRequest struct {
 	Highlights []ReadwiseSingleHighlight `json:"highlights"`
 }
 
-// ReadwiseImportResponse is the JSON response for Readwise imports.
-type ReadwiseImportResponse struct {
-	BooksProcessed      int `json:"books_processed"`
-	HighlightsProcessed int `json:"highlights_processed"`
-	HighlightsAdded     int `json:"highlights_added"`
-	BooksFailed         int `json:"books_failed"`
-	HighlightsFailed    int `json:"highlights_failed"`
-}
-
 func asBooks(req ReadwiseImportRequest) []entities.Book {
 	// Go though all highlights and group them by author and title, then create a book for each group
 	books := make([]entities.Book, 0)
@@ -69,10 +60,6 @@ func asBooks(req ReadwiseImportRequest) []entities.Book {
 		books = append(books, book)
 	}
 	return books
-}
-
-func asResponse(result exporters.ExportResult) ReadwiseImportResponse {
-	return ReadwiseImportResponse(result)
 }
 
 // ReadwiseAPIImportController handles Readwise API highlight imports.
@@ -122,7 +109,7 @@ func (controller ReadwiseAPIImportController) Import(c *gin.Context) {
 		c.IndentedJSON(http.StatusInternalServerError, gin.H{"error": exportError.Error()})
 		return
 	}
-	c.IndentedJSON(http.StatusOK, asResponse(result))
+	c.IndentedJSON(http.StatusOK, result)
 }
 
 // NewReadwiseAPIImportController creates a Readwise import controller.

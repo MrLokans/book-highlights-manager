@@ -2,8 +2,11 @@ package exporters
 
 import (
 	"fmt"
+	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -74,7 +77,6 @@ func (exporter *MarkdownExporter) exportBook(book entities.Book, exportDir strin
 
 	// Use the shared markdown generation function
 	content := GenerateMarkdown(&book)
-	exporter.Result.HighlightsProcessed += len(book.Highlights)
 
 	_, writeError := outpotBookFile.WriteString(content)
 	if writeError != nil {
@@ -256,12 +258,8 @@ func collectAllTags(book *entities.Book) []string {
 		}
 	}
 
-	// Convert to slice
-	tags := make([]string, 0, len(tagMap))
-	for tag := range tagMap {
-		tags = append(tags, tag)
-	}
-	return tags
+	// Sorted, so an unchanged book gives an unchanged file.
+	return slices.Sorted(maps.Keys(tagMap))
 }
 
 // countFavorites counts how many highlights are marked as favorites
@@ -379,11 +377,13 @@ func (exporter *MarkdownExporter) Export(books []entities.Book) (ExportResult, e
 
 	for _, book := range books {
 		_, err := exporter.exportBook(book, exportDir)
-		// TODO: log error instead and continue
 		if err != nil {
-			return ExportResult{}, err
+			slog.Error("Failed to export book", "title", book.Title, "error", err)
+			exporter.Result.addFailure(book.Title)
+			continue
 		}
 		exporter.Result.BooksProcessed++
+		exporter.Result.HighlightsProcessed += len(book.Highlights)
 	}
 
 	return exporter.Result, nil

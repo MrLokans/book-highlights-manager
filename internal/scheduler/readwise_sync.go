@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/mrlokans/assistant/internal/audit"
 	"github.com/mrlokans/assistant/internal/entities"
+	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/readwise"
 	"github.com/mrlokans/assistant/internal/settingsstore"
 )
@@ -178,7 +178,7 @@ func (s *ReadwiseSyncScheduler) runSync(parent context.Context) {
 	}
 
 	if len(failed) > 0 {
-		errMsg := fmt.Sprintf("Imported %d of %d books; failed: %s", booksProcessed, len(books), summarizeTitles(failed))
+		errMsg := fmt.Sprintf("Imported %d of %d books; failed: %s", booksProcessed, len(books), exporters.SummarizeTitles(failed))
 		slog.Error("Readwise sync incomplete", "error", errMsg)
 		_ = s.settingsStore.SetReadwiseSyncStatus("failed", errMsg, totalHighlights)
 		s.logAudit(errMsg, fmt.Errorf("%d books failed to save", len(failed)))
@@ -199,15 +199,6 @@ func (s *ReadwiseSyncScheduler) advanceSince(startedAt time.Time) {
 	if err := s.settingsStore.SetReadwiseSyncSince(startedAt); err != nil {
 		slog.Warn("Readwise sync: couldn't store the sync start, the next sync refetches", "error", err)
 	}
-}
-
-// summarizeTitles lists up to three titles, so status messages stay short.
-func summarizeTitles(titles []string) string {
-	const limit = 3
-	if len(titles) <= limit {
-		return strings.Join(titles, ", ")
-	}
-	return fmt.Sprintf("%s and %d more", strings.Join(titles[:limit], ", "), len(titles)-limit)
 }
 
 func (s *ReadwiseSyncScheduler) logAudit(description string, err error) {

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"errors"
 	"flag"
 	"fmt"
 	"os"
@@ -147,12 +148,13 @@ func (cmd *KindleImportCommand) Run() error {
 	}
 	defer db.Close()
 
-	importBooksToDatabase(db, books, cmd.Verbose)
+	err = importBooksToDatabase(db, books, cmd.Verbose)
 
 	if cmd.ExportMarkdown {
-		if err := cmd.exportToMarkdown(books); err != nil {
-			return err
-		}
+		err = errors.Join(err, cmd.exportToMarkdown(books))
+	}
+	if err != nil {
+		return err
 	}
 
 	fmt.Println("\nImport complete!")
@@ -173,8 +175,5 @@ func (cmd *KindleImportCommand) exportToMarkdown(books []entities.Book) error {
 	}
 
 	fmt.Printf("Exported %d books to markdown\n", result.BooksProcessed)
-	if result.BooksFailed > 0 {
-		fmt.Printf("%d books failed to export\n", result.BooksFailed)
-	}
-	return nil
+	return result.Failures()
 }

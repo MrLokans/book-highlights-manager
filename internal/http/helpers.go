@@ -234,8 +234,20 @@ func importBooks(c *gin.Context, exporter exporters.BookExporter, auditService *
 	result, err := exporter.Export(books)
 
 	if auditService != nil {
+		auditErr := err
+		if auditErr == nil {
+			auditErr = result.Failures()
+		}
 		desc := fmt.Sprintf("Imported %d books with %d highlights (%d new) from %s", result.BooksProcessed, result.HighlightsProcessed, result.HighlightsAdded, sourceName)
-		auditService.LogImport(auth.GetUserID(c), source, desc, result.BooksProcessed, result.HighlightsProcessed, err)
+		auditService.LogImport(auth.GetUserID(c), source, desc, result.BooksProcessed, result.HighlightsProcessed, auditErr)
 	}
 	return result, err
+}
+
+// failureWarnings lists what an import couldn't store, for the "import-result" template.
+func failureWarnings(result exporters.ExportResult) []string {
+	if err := result.Failures(); err != nil {
+		return []string{"Some books were not fully imported, " + err.Error()}
+	}
+	return nil
 }

@@ -199,5 +199,5 @@ func (cmd *MoonReaderSyncCommand) exportToMarkdown(accessor *moonreader.LocalDBA
 
 	fmt.Printf("✅ Exported %d books with %d highlights\n", result.BooksProcessed, result.HighlightsProcessed)
 
-	return nil
+	return result.Failures()
 }
