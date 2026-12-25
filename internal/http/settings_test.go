@@ -5,8 +5,11 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mrlokans/assistant/internal/entities"
+	"github.com/mrlokans/assistant/internal/tokenstore"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -138,4 +141,67 @@ func TestSettingsController_DropboxCallback_RejectsMissingOrMismatchedFlow(t *te
 		// The pending flow is cleared even on failure (single use).
 		assert.Equal(t, -1, flowCookie(t, w).MaxAge)
 	})
+}
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestDropbox_ConnectAndDisconnect(t *testing.T) {
+	dir := t.TempDir()
+	store, err := tokenstore.New(tokenstore.Config{DatabasePath: dir + "/tokens.db", KeyFilePath: dir + "/key"})
+	require.NoError(t, err)
+	defer store.Close()
+
+	var verifier, revoked string
+	revokeStatus := http.StatusOK
+	realTransport := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = realTransport })
+	http.DefaultTransport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		w := httptest.NewRecorder()
+		switch r.URL.Path {
+		case "/oauth2/token":
+			verifier = r.FormValue("code_verifier")
+			_, _ = w.WriteString(`{"access_token":"access","refresh_token":"refresh","token_type":"bearer","expires_in":14400,"account_id":"dbid:1"}`)
+		case "/2/auth/token/revoke":
+			revoked = r.Header.Get("Authorization")
+			w.WriteHeader(revokeStatus)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+		return w.Result(), nil
+	})
+
+	controller := NewSettingsController(nil, store, "app-key", "", nil, nil, false, 0)
+	router := newTestRouter(t)
+	router.POST("/init", controller.InitDropboxAuth)
+	router.GET(dropboxCallback, controller.DropboxCallback)
+	router.POST("/disconnect", controller.DisconnectDropbox)
+
+	for _, status := range []int{http.StatusOK, http.StatusInternalServerError} {
+		revokeStatus = status
+		w := serve(router, http.MethodPost, "/init", "")
+		authURL, err := url.Parse(w.Header().Get("Location"))
+		require.NoError(t, err)
+		cookie := flowCookie(t, w)
+		w = serve(router, http.MethodGet, dropboxCallback+"?code=code&state="+authURL.Query().Get("state"), "", "Cookie", cookie.Name+"="+cookie.Value)
+		require.Equal(t, http.StatusOK, w.Code)
+		assert.NotEmpty(t, verifier)
+
+		token, err := store.GetTokenByProvider(entities.OAuthProviderDropbox)
+		require.NoError(t, err)
+		require.NotNil(t, token)
+		assert.Equal(t, "dbid:1", token.AccountID)
+		assert.Equal(t, "access", token.AccessToken)
+		assert.Equal(t, "refresh", token.RefreshToken)
+		require.NotNil(t, token.ExpiresAt)
+		assert.WithinDuration(t, time.Now().Add(4*time.Hour), *token.ExpiresAt, time.Minute)
+
+		revoked = ""
+		assert.Equal(t, http.StatusOK, serve(router, http.MethodPost, "/disconnect", "").Code)
+		assert.Equal(t, "Bearer access", revoked)
+		token, err = store.GetTokenByProvider(entities.OAuthProviderDropbox)
+		require.NoError(t, err)
+		assert.Nil(t, token, "disconnecting works even when Dropbox answers %d", status)
+	}
 }
