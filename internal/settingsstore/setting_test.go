@@ -170,3 +170,12 @@ func TestGet_NoEnvVars(t *testing.T) {
 	assert.Equal(t, "fallback", store.Get(noEnvSetting))
 	assert.Equal(t, "default", store.GetSource(noEnvSetting))
 }
+
+func TestClear_ReportsDatabaseErrors(t *testing.T) {
+	db, cleanup := setupTestDB(t)
+	store := New(db)
+	require.NoError(t, store.Clear(readwiseSyncEnabled), "clearing a setting that was never saved is fine")
+
+	cleanup()
+	assert.Error(t, store.Clear(readwiseSyncEnabled))
+}

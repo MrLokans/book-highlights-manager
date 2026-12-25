@@ -51,7 +51,11 @@ func asBooks(req ReadwiseImportRequest) []entities.Book {
 		}
 		newHighlight := entities.Highlight{
 			Text:          highlight.Text,
+			Note:          highlight.Note,
 			LocationValue: highlight.Page,
+		}
+		if t, err := parseReadwiseTimestamp(highlight.HighlightedAt); err == nil {
+			newHighlight.HighlightedAt = t
 		}
 		book.Highlights = append(book.Highlights, newHighlight)
 		bookMap[key] = book

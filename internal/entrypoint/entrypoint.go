@@ -315,11 +315,12 @@ func validateExportDir(exportDir string) {
 	slog.Info("Export directory exists", "path", exportDir)
 
 	testFile := fmt.Sprintf("%s/.assistant", exportDir)
-	_, err := os.Create(filepath.Clean(testFile))
+	f, err := os.Create(filepath.Clean(testFile))
 	if err != nil {
 		slog.Error("Export directory is not writable", "path", exportDir)
 		os.Exit(1)
 	}
+	_ = f.Close()
 	if removeErr := os.Remove(testFile); removeErr != nil {
 		slog.Warn("Could not remove test file from export directory", "path", exportDir)
 	}

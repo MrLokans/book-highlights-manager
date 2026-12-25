@@ -61,3 +61,8 @@ func (r *Repository) DeleteHighlightPermanently(id uint) error {
 func highlightKey(h *entities.Highlight) string {
 	return fmt.Sprintf("%s|%d|%s", h.Text, h.LocationValue, h.HighlightedAt.Format("2006-01-02 15:04:05"))
 }
+
+// undatedKey is the key h had if it was imported without its date (the Readwise API import used to drop it).
+func undatedKey(h *entities.Highlight) string {
+	return highlightKey(&entities.Highlight{Text: h.Text, LocationValue: h.LocationValue})
+}

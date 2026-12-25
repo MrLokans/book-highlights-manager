@@ -4,6 +4,7 @@ package applebooks
 import (
 	"database/sql"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -150,18 +151,22 @@ func (r *Reader) GetBookDBPath() string {
 	return r.bookDBPath
 }
 
+// ReadOnlyDSN returns a SQLite DSN that opens path read-only; without "file:" the driver ignores mode=ro.
+func ReadOnlyDSN(path string) string {
+	return "file:" + (&url.URL{Path: path}).EscapedPath() + "?mode=ro"
+}
+
 // GetHighlights queries all annotations from the Apple Books database.
 func (r *Reader) GetHighlights() ([]Highlight, error) {
 	// Open annotation database
-	annotationDB, err := sql.Open("sqlite3", r.annotationDBPath+"?mode=ro")
+	annotationDB, err := sql.Open("sqlite3", ReadOnlyDSN(r.annotationDBPath))
 	if err != nil {
 		return nil, fmt.Errorf("failed to open annotation database: %w", err)
 	}
 	defer annotationDB.Close()
 
 	// Attach book database
-	attachQuery := fmt.Sprintf("ATTACH DATABASE '%s' AS books", r.bookDBPath)
-	if _, err := annotationDB.Exec(attachQuery); err != nil {
+	if _, err := annotationDB.Exec("ATTACH DATABASE ? AS books", ReadOnlyDSN(r.bookDBPath)); err != nil {
 		return nil, fmt.Errorf("failed to attach book database: %w", err)
 	}
 

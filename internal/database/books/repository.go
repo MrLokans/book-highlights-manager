@@ -151,7 +151,11 @@ func mergeHighlights(book *entities.Book, stored []entities.Highlight) (added in
 
 	for i := range book.Highlights {
 		h := &book.Highlights[i]
-		if existing, exists := existingHighlights[highlightKey(h)]; exists {
+		existing, exists := existingHighlights[highlightKey(h)]
+		if !exists {
+			existing, exists = existingHighlights[undatedKey(h)]
+		}
+		if exists {
 			h.ID = existing.ID
 			h.IsFavorite = existing.IsFavorite
 		} else {
@@ -181,9 +185,9 @@ func (r *Repository) filterHighlights(book *entities.Book) {
 		return
 	}
 
-	keys := make([]string, len(book.Highlights))
+	keys := make([]string, 0, 2*len(book.Highlights))
 	for i := range book.Highlights {
-		keys[i] = highlightKey(&book.Highlights[i])
+		keys = append(keys, highlightKey(&book.Highlights[i]), undatedKey(&book.Highlights[i]))
 	}
 	deleted := r.deletedHighlightKeys(keys)
 
@@ -191,7 +195,7 @@ func (r *Repository) filterHighlights(book *entities.Book) {
 	var filtered []entities.Highlight
 	for i := range book.Highlights {
 		h := &book.Highlights[i]
-		if deleted[keys[i]] {
+		if deleted[keys[2*i]] || deleted[keys[2*i+1]] {
 			continue
 		}
 		if h.SourceID == 0 && h.Source.Name != "" {

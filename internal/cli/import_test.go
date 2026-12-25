@@ -6,9 +6,11 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/mrlokans/assistant/internal/crypto"
 	"github.com/mrlokans/assistant/internal/database"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/moonreader"
+	"github.com/mrlokans/assistant/internal/tokenstore"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -69,4 +71,15 @@ func TestSyncMoonReader(t *testing.T) {
 
 	readErr := errors.New("no backup")
 	assert.ErrorIs(t, syncMoonReader(dbPath, dir, false, func() ([]*moonreader.Note, error) { return nil, readErr }), readErr)
+}
+
+func TestMoonReaderDropbox_ListWithoutToken(t *testing.T) {
+	key, err := crypto.GenerateKey()
+	require.NoError(t, err)
+	t.Setenv(tokenstore.EnvEncryptionKey, key)
+
+	for _, cmd := range []MoonReaderDropboxCommand{{ListOnly: true}, {ListAll: true}, {ListOnly: true, ExportOnly: true}} {
+		cmd.TokenDatabasePath = filepath.Join(t.TempDir(), "tokens.db")
+		assert.ErrorContains(t, cmd.Run(), "dropbox access token required")
+	}
 }

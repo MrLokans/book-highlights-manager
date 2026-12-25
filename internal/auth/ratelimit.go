@@ -79,9 +79,9 @@ func (rl *RateLimiter) Allow(ip, username string) (bool, time.Duration) {
 	now := time.Now()
 
 	rl.mu.RLock()
-	record, exists := rl.attempts[key]
-	rl.mu.RUnlock()
+	defer rl.mu.RUnlock()
 
+	record, exists := rl.attempts[key]
 	if !exists {
 		return true, 0
 	}

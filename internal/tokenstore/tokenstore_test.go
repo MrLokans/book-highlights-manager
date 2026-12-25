@@ -387,3 +387,21 @@ func TestSaveTokenRevivesLegacySoftDeletedRow(t *testing.T) {
 	require.NotNil(t, retrieved)
 	assert.Equal(t, "new", retrieved.AccessToken)
 }
+
+func TestNew_KeepsUnreadableKeyFile(t *testing.T) {
+	if os.Getuid() == 0 {
+		t.Skip("root can read any file")
+	}
+	t.Setenv(EnvEncryptionKey, "")
+	dir := t.TempDir()
+	keyPath := filepath.Join(dir, "key")
+	require.NoError(t, os.WriteFile(keyPath, []byte("existing"), 0o200))
+
+	_, err := New(Config{DatabasePath: filepath.Join(dir, "test.db"), KeyFilePath: keyPath})
+	assert.Error(t, err)
+
+	require.NoError(t, os.Chmod(keyPath, 0o600))
+	data, err := os.ReadFile(keyPath)
+	require.NoError(t, err)
+	assert.Equal(t, "existing", string(data))
+}

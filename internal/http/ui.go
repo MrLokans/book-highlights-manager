@@ -114,7 +114,7 @@ func (controller *UIController) SearchBooks(c *gin.Context) {
 
 	result, err := controller.bookLister.ListBooks(opts)
 	if err != nil {
-		c.HTML(http.StatusInternalServerError, "error", gin.H{"Error": "Failed to load books"})
+		respondInternalError(c, err, "search books")
 		return
 	}
 

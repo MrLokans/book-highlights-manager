@@ -36,7 +36,6 @@ var allTemplateNames = []string{
 	"metadata-sync-status",
 	"validation-result",
 	"task-run-result",
-	"error",
 	"favourite-button",
 	"highlight-tags",
 	"obsidian-sync-result",

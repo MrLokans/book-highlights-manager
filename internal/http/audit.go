@@ -45,9 +45,7 @@ func (ac *AuditController) AuditLogPage(c *gin.Context) {
 	}
 
 	if err != nil {
-		c.HTML(http.StatusInternalServerError, "error", gin.H{
-			"Error": "Failed to load audit events",
-		})
+		respondInternalError(c, err, "load audit events")
 		return
 	}
 

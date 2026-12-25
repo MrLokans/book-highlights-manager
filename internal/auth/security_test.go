@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -389,4 +390,19 @@ func TestEmailValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Meaningful only under -race.
+func TestRateLimiter_ConcurrentUse(_ *testing.T) {
+	rl := NewRateLimiter(RateLimitConfig{MaxAttempts: 5, WindowDuration: time.Minute, LockoutDuration: time.Minute})
+	defer rl.Stop()
+
+	var wg sync.WaitGroup
+	for range 20 {
+		wg.Go(func() {
+			rl.Allow("1.2.3.4", "user")
+			rl.RecordFailure("1.2.3.4", "user")
+		})
+	}
+	wg.Wait()
 }

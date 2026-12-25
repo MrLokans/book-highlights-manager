@@ -1,6 +1,7 @@
 package http
 
 import (
+	"errors"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -11,6 +12,7 @@ import (
 	"github.com/mrlokans/assistant/internal/auth"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/exporters"
+	"gorm.io/gorm"
 )
 
 // ParsePageParam extracts and validates a page number from query parameters.
@@ -88,7 +90,12 @@ func respondNotFound(c *gin.Context, resource string) {
 
 // respondInternalError logs the error and sends a 500 Internal Server Error response.
 // The actual error is logged but not exposed to the client.
+// A missing record is the caller's mistake, so it becomes a 404.
 func respondInternalError(c *gin.Context, err error, context string) {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		respondNotFound(c, "record")
+		return
+	}
 	slog.Error("Internal error", "context", context, "error", err)
 	c.JSON(http.StatusInternalServerError, ErrorResponse{Error: "internal server error"})
 }

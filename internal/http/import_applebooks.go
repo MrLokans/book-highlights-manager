@@ -195,7 +195,7 @@ func (c *AppleBooksImportController) processUploadedFile(ctx *gin.Context, field
 }
 
 func validateSQLiteFile(path string) error {
-	db, err := sql.Open("sqlite3", path+"?mode=ro")
+	db, err := sql.Open("sqlite3", applebooks.ReadOnlyDSN(path))
 	if err != nil {
 		return fmt.Errorf("failed to open database")
 	}
@@ -212,7 +212,7 @@ func validateSQLiteFile(path string) error {
 }
 
 func validateAnnotationDatabase(path string) error {
-	db, err := sql.Open("sqlite3", path+"?mode=ro")
+	db, err := sql.Open("sqlite3", applebooks.ReadOnlyDSN(path))
 	if err != nil {
 		return fmt.Errorf("failed to open database")
 	}
@@ -240,7 +240,7 @@ func validateAnnotationDatabase(path string) error {
 }
 
 func validateBookDatabase(path string) error {
-	db, err := sql.Open("sqlite3", path+"?mode=ro")
+	db, err := sql.Open("sqlite3", applebooks.ReadOnlyDSN(path))
 	if err != nil {
 		return fmt.Errorf("failed to open database")
 	}

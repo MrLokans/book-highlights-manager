@@ -90,8 +90,13 @@ func resolveEncryptionKey(cfg Config) (string, error) {
 	}
 
 	// Try to read existing key file
-	if data, err := os.ReadFile(filepath.Clean(keyFilePath)); err == nil {
+	data, err := os.ReadFile(filepath.Clean(keyFilePath))
+	if err == nil {
 		return string(data), nil
+	}
+	// Any other error means a key exists; replacing it would make the stored tokens unreadable.
+	if !errors.Is(err, os.ErrNotExist) {
+		return "", fmt.Errorf("failed to read encryption key from %s: %w", keyFilePath, err)
 	}
 
 	// Generate new key and save it

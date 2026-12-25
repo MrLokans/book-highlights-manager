@@ -95,8 +95,12 @@ func (cmd *MoonReaderDropboxCommand) Run() error {
 
 	// Get token source - either from direct token or from store
 	tokenSource, err := cmd.getTokenSource()
-	if err != nil && !cmd.ExportOnly {
+	needsToken := !cmd.ExportOnly || cmd.ListOnly || cmd.ListAll
+	if err != nil && needsToken {
 		return err
+	}
+	if tokenSource == nil && needsToken {
+		return fmt.Errorf("dropbox access token required: set DROPBOX_ACCESS_TOKEN environment variable, use -token flag, or run '%s dropbox-auth' to authenticate and save tokens", os.Args[0])
 	}
 
 	// Handle list-all mode (debugging)
@@ -111,9 +115,6 @@ func (cmd *MoonReaderDropboxCommand) Run() error {
 
 	var readNotes func() ([]*moonreader.Note, error)
 	if !cmd.ExportOnly {
-		if tokenSource == nil {
-			return fmt.Errorf("dropbox access token required: set DROPBOX_ACCESS_TOKEN environment variable, use -token flag, or run '%s dropbox-auth' to authenticate and save tokens", os.Args[0])
-		}
 		readNotes = func() ([]*moonreader.Note, error) { return cmd.readNotes(tokenSource) }
 	}
 	return syncMoonReader(cmd.DatabasePath, cmd.OutputDir, cmd.Verbose, readNotes)

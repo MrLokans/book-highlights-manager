@@ -2,6 +2,7 @@ package applebooks
 
 import (
 	"database/sql"
+	"os"
 	"path/filepath"
 	"testing"
 	"time"
@@ -412,5 +413,54 @@ func TestGetBooks_NoteOnlyHighlight(t *testing.T) {
 	h := books[0].Highlights[0]
 	if h.Note != "This is just a note" {
 		t.Errorf("Expected note 'This is just a note', got '%s'", h.Note)
+	}
+}
+
+// Apple Books keeps recent changes in a -wal file; a writable connection would fold it into the database on close.
+func TestGetHighlights_LeavesDatabasesUntouched(t *testing.T) {
+	annotationPath, bookPath, _ := createTestDatabases(t)
+	insertTestBook(t, bookPath, "asset1", "Title", "Author")
+
+	live := map[string]string{annotationPath: "", bookPath: ""}
+	dir := filepath.Join(t.TempDir(), "it's 100% #1?")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path := range live {
+		db, err := sql.Open("sqlite3", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer db.Close()
+		db.SetMaxOpenConns(1)
+		for _, stmt := range []string{"PRAGMA journal_mode=WAL", "CREATE TABLE extra (x)"} {
+			if _, err := db.Exec(stmt); err != nil {
+				t.Fatal(err)
+			}
+		}
+		// Copy while the writer is open, so the -wal still holds changes
+		live[path] = filepath.Join(dir, filepath.Base(path))
+		for _, suffix := range []string{"", "-wal"} {
+			data, err := os.ReadFile(path + suffix)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(live[path]+suffix, data, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+
+	reader, err := NewReader(live[annotationPath], live[bookPath])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := reader.GetHighlights(); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range live {
+		if _, err := os.Stat(path + "-wal"); err != nil {
+			t.Errorf("reading must not checkpoint the -wal file: %v", err)
+		}
 	}
 }

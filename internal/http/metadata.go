@@ -2,11 +2,14 @@ package http
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
 	"strings"
 	"time"
+
+	"gorm.io/gorm"
 
 	"github.com/gin-gonic/gin"
 	"github.com/mrlokans/assistant/internal/entities"
@@ -63,7 +66,7 @@ func (mc *MetadataController) EnrichBook(c *gin.Context) {
 	idStr := c.Param("id")
 	id, err := strconv.ParseUint(idStr, 10, 32)
 	if err != nil {
-		mc.respondError(c, "invalid book ID")
+		mc.respondError(c, http.StatusBadRequest, "invalid book ID")
 		return
 	}
 
@@ -91,20 +94,27 @@ func (mc *MetadataController) EnrichBook(c *gin.Context) {
 	}
 
 	if err != nil {
-		mc.respondError(c, err.Error())
+		mc.respondError(c, enrichErrorStatus(err), err.Error())
 		return
 	}
 
 	mc.respondSuccess(c, result)
 }
 
-func (mc *MetadataController) respondError(c *gin.Context, errorMsg string) {
+func enrichErrorStatus(err error) int {
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return http.StatusNotFound
+	}
+	return http.StatusInternalServerError
+}
+
+func (mc *MetadataController) respondError(c *gin.Context, status int, errorMsg string) {
 	if isHTMXRequest(c) {
 		c.HTML(http.StatusOK, "enrichment-result", gin.H{"Success": false, "Error": errorMsg})
 		return
 	}
 
-	c.JSON(http.StatusInternalServerError, EnrichBookResponse{
+	c.JSON(status, EnrichBookResponse{
 		Success: false,
 		Error:   errorMsg,
 	})
@@ -206,7 +216,7 @@ func (mc *MetadataController) UpdateISBN(c *gin.Context) {
 
 	result, err := mc.enricher.EnrichBookWithISBN(ctx, uint(id), req.ISBN)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+		c.JSON(enrichErrorStatus(err), gin.H{"error": err.Error()})
 		return
 	}
 

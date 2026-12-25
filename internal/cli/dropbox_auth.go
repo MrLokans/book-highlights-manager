@@ -210,7 +210,7 @@ func (cmd *DropboxAuthCommand) printResult(result *oauth2.FlowResult) {
 		fmt.Printf("  %s moonreader-dropbox\n", os.Args[0])
 	} else {
 		fmt.Println("\nUsage:")
-		fmt.Printf("  %s moonreader-dropbox -db %s\n", os.Args[0], cmd.DatabasePath)
+		fmt.Printf("  %s moonreader-dropbox -token-db %s\n", os.Args[0], cmd.DatabasePath)
 		fmt.Println("\n   (Tokens will be loaded automatically from the database)")
 	}
 }

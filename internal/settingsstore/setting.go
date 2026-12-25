@@ -61,7 +61,7 @@ func (s *SettingsStore) SetBool(setting Setting, value bool) error {
 func (s *SettingsStore) Clear(settings ...Setting) error {
 	for _, setting := range settings {
 		if err := s.db.DeleteSetting(setting.Key); err != nil {
-			continue // ignore not-found errors
+			return err
 		}
 	}
 	return nil
