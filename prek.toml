@@ -16,14 +16,6 @@ hooks = [
 repo = "local"
 
 [[repos.hooks]]
-id = "beads"
-name = "beads hooks"
-entry = "bash -c 'if command -v bd >/dev/null 2>&1; then BD_GIT_HOOK=1 bd hooks run pre-commit; fi'"
-language = "system"
-always_run = true
-pass_filenames = false
-
-[[repos.hooks]]
 id = "go-fmt"
 name = "go fmt"
 entry = "make fmt"
