@@ -187,7 +187,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 			router.GET("/profile", profileController.ProfilePage)
 			router.POST("/profile/password", profileController.ChangePassword)
 			router.POST("/profile/token", profileController.GenerateToken)
-			router.POST("/profile/token/regenerate", profileController.RegenerateToken)
+			router.POST("/profile/token/regenerate", profileController.GenerateToken)
 			router.DELETE("/profile/token", profileController.RevokeToken)
 		}
 	}

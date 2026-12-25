@@ -279,7 +279,6 @@ input[type="file"]::file-selector-button:hover { border-color: var(--ink); }
 .stat-fail { color: var(--bad); }
 .import-warnings { margin-top: var(--s2); color: var(--warn); }
 .task-id { color: var(--muted); margin-top: var(--s1); }
-.sync-message, .sync-next-run, .sync-last-run { color: var(--muted); font-size: var(--text-sm); margin: var(--s1) 0; }
 .status-dot {
   display: inline-block;
   flex: none;

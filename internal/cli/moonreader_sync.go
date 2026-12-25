@@ -20,11 +20,6 @@ type MoonReaderSyncCommand struct {
 	ExportOnly   bool
 }
 
-// NewMoonReaderSyncCommand creates a new MoonReaderSyncCommand
-func NewMoonReaderSyncCommand() *MoonReaderSyncCommand {
-	return &MoonReaderSyncCommand{}
-}
-
 // ParseFlags parses command line flags
 func (cmd *MoonReaderSyncCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("moonreader-sync", flag.ExitOnError)

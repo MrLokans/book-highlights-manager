@@ -43,7 +43,7 @@ func SecurityHeadersMiddleware() gin.HandlerFunc {
 		// Build form-action with explicit origins to handle reverse proxy scenarios
 		// 'self' alone can fail behind proxies (cloudflared, traefik) due to origin mismatches
 		// When browsers see multiple CSP headers, they intersect them (most restrictive wins)
-		host := getEffectiveHost(c)
+		host := EffectiveHost(c)
 		scheme := "http"
 		if IsHTTPS(c) {
 			scheme = "https"
@@ -90,9 +90,9 @@ func IsHTTPS(c *gin.Context) bool {
 	return c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
 }
 
-// getEffectiveHost returns the host that the client sees, considering reverse proxy headers.
+// EffectiveHost returns the host that the client sees, considering reverse proxy headers.
 // Priority: X-Forwarded-Host > Request.Host
-func getEffectiveHost(c *gin.Context) string {
+func EffectiveHost(c *gin.Context) string {
 	// X-Forwarded-Host is set by reverse proxies (nginx, cloudflared, etc.)
 	if forwardedHost := c.GetHeader("X-Forwarded-Host"); forwardedHost != "" {
 		// Handle comma-separated list (first value is the original)

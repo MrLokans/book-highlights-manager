@@ -45,15 +45,15 @@ func main() {
 
 	switch command {
 	case "moonreader-sync":
-		runCommand(cli.NewMoonReaderSyncCommand(), args)
+		runCommand(&cli.MoonReaderSyncCommand{}, args)
 	case "moonreader-dropbox":
-		runCommand(cli.NewMoonReaderDropboxCommand(), args)
+		runCommand(&cli.MoonReaderDropboxCommand{}, args)
 	case "dropbox-auth":
-		runCommand(cli.NewDropboxAuthCommand(), args)
+		runCommand(&cli.DropboxAuthCommand{}, args)
 	case "applebooks-import":
-		runCommand(cli.NewAppleBooksImportCommand(), args)
+		runCommand(&cli.AppleBooksImportCommand{}, args)
 	case "kindle-import":
-		runCommand(cli.NewKindleImportCommand(), args)
+		runCommand(&cli.KindleImportCommand{}, args)
 	case "-h", "--help", "help":
 		printUsage()
 	default:

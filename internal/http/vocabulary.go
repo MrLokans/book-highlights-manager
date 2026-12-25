@@ -31,12 +31,12 @@ type VocabularyStore interface {
 // VocabularyController handles vocabulary word management endpoints.
 type VocabularyController struct {
 	store      VocabularyStore
-	dictClient dictionary.Client
+	dictClient *dictionary.FreeDictionaryClient
 	taskClient *tasks.Client
 }
 
 // NewVocabularyController creates a vocabulary controller.
-func NewVocabularyController(store VocabularyStore, dictClient dictionary.Client, taskClient *tasks.Client) *VocabularyController {
+func NewVocabularyController(store VocabularyStore, dictClient *dictionary.FreeDictionaryClient, taskClient *tasks.Client) *VocabularyController {
 	return &VocabularyController{
 		store:      store,
 		dictClient: dictClient,

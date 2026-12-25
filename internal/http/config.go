@@ -36,7 +36,7 @@ type RouterConfig struct {
 	BookExporter     exporters.BookExporter
 	Pinger           DatabasePinger
 	AuditService     *audit.Service
-	DictionaryClient dictionary.Client
+	DictionaryClient *dictionary.FreeDictionaryClient
 	Version          string
 	DemoMiddleware   *demo.Middleware
 	PlausibleStore   *analytics.PlausibleStore

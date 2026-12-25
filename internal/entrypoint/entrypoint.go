@@ -66,7 +66,7 @@ type services struct {
 	auditService      *audit.Service
 	coverCache        *covers.Cache
 	metadataEnricher  *metadata.Enricher
-	dictClient        dictionary.Client
+	dictClient        *dictionary.FreeDictionaryClient
 	plausibleStore    *analytics.PlausibleStore
 	settingsStore     *settingsstore.SettingsStore
 	readwiseClient    *readwise.Client
@@ -351,7 +351,7 @@ func initOAuth2(cfg *config.Config, tokenStore *tokenstore.TokenStore, auditServ
 	return s
 }
 
-func initTaskQueue(cfg *config.Config, enricher *metadata.Enricher, tagsCleaner tasks.OrphanTagsCleaner, wordEnricher *vocabularydb.Repository, dictClient dictionary.Client) (*tasks.Client, context.CancelFunc, func()) {
+func initTaskQueue(cfg *config.Config, enricher *metadata.Enricher, tagsCleaner tasks.OrphanTagsCleaner, wordEnricher *vocabularydb.Repository, dictClient *dictionary.FreeDictionaryClient) (*tasks.Client, context.CancelFunc, func()) {
 	if !cfg.Tasks.Enabled {
 		return nil, nil, nil
 	}

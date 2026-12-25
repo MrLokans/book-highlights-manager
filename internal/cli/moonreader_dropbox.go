@@ -31,11 +31,6 @@ type MoonReaderDropboxCommand struct {
 	ListAll           bool
 }
 
-// NewMoonReaderDropboxCommand creates a new MoonReaderDropboxCommand
-func NewMoonReaderDropboxCommand() *MoonReaderDropboxCommand {
-	return &MoonReaderDropboxCommand{}
-}
-
 // ParseFlags parses command line flags
 func (cmd *MoonReaderDropboxCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("moonreader-dropbox", flag.ExitOnError)

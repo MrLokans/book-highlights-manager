@@ -17,7 +17,7 @@ const (
 	dictionaryRateLimit = 500 * time.Millisecond
 )
 
-// FreeDictionaryClient implements Client using the Free Dictionary API.
+// FreeDictionaryClient looks words up in the Free Dictionary API.
 // API docs: https://dictionaryapi.dev/
 type FreeDictionaryClient struct {
 	httpClient  *http.Client
@@ -55,11 +55,6 @@ func NewFreeDictionaryClient() *FreeDictionaryClient {
 		baseURL:     "https://api.dictionaryapi.dev/api/v2/entries/en",
 		rateLimiter: newRateLimiter(dictionaryRateLimit),
 	}
-}
-
-// Name returns the display name of this dictionary provider.
-func (c *FreeDictionaryClient) Name() string {
-	return "freedictionary"
 }
 
 // Lookup fetches word definitions from the Free Dictionary API.

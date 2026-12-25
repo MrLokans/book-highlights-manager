@@ -29,11 +29,6 @@ type AppleBooksImportCommand struct {
 	DryRun           bool
 }
 
-// NewAppleBooksImportCommand creates a new AppleBooksImportCommand
-func NewAppleBooksImportCommand() *AppleBooksImportCommand {
-	return &AppleBooksImportCommand{}
-}
-
 // ParseFlags parses command line flags
 func (cmd *AppleBooksImportCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("applebooks-import", flag.ExitOnError)

@@ -24,11 +24,6 @@ type KindleImportCommand struct {
 	DryRun         bool
 }
 
-// NewKindleImportCommand creates a CLI command for importing Kindle clippings.
-func NewKindleImportCommand() *KindleImportCommand {
-	return &KindleImportCommand{}
-}
-
 // ParseFlags parses command-line flags for the Kindle import.
 func (cmd *KindleImportCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("kindle-import", flag.ExitOnError)

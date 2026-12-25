@@ -1,9 +1,7 @@
-// Package dictionary defines the dictionary client interface for word enrichment.
+// Package dictionary looks up word definitions in the Free Dictionary API.
 package dictionary
 
 import (
-	"context"
-
 	"github.com/mrlokans/assistant/internal/entities"
 )
 
@@ -13,10 +11,4 @@ type LookupResult struct {
 	Definitions   []entities.WordDefinition
 	Pronunciation string
 	AudioURL      string
-}
-
-// Client defines the interface for dictionary API providers.
-type Client interface {
-	Lookup(ctx context.Context, word string) (*LookupResult, error)
-	Name() string
 }

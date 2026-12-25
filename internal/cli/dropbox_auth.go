@@ -25,11 +25,6 @@ type DropboxAuthCommand struct {
 	NoSave       bool
 }
 
-// NewDropboxAuthCommand creates a new DropboxAuthCommand
-func NewDropboxAuthCommand() *DropboxAuthCommand {
-	return &DropboxAuthCommand{}
-}
-
 // ParseFlags parses command line flags
 func (cmd *DropboxAuthCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("dropbox-auth", flag.ExitOnError)

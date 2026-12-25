@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -121,7 +120,7 @@ func (c *SettingsController) InitDropboxAuth(ctx *gin.Context) {
 	if auth.IsHTTPS(ctx) {
 		scheme = "https"
 	}
-	host := getEffectiveHost(ctx)
+	host := auth.EffectiveHost(ctx)
 	redirectURI := fmt.Sprintf("%s://%s%s", scheme, host, dropboxCallback)
 
 	authURL, state, codeVerifier, err := c.dropboxFlow.StartWebFlow(oauth2.WebFlowConfig{RedirectURL: redirectURI})
@@ -416,15 +415,4 @@ func readDropboxFlow(ctx *gin.Context) (url.Values, bool) {
 		return nil, false
 	}
 	return flow, true
-}
-
-// getEffectiveHost returns the host that the client sees, considering reverse proxy headers.
-func getEffectiveHost(c *gin.Context) string {
-	if forwardedHost := c.GetHeader("X-Forwarded-Host"); forwardedHost != "" {
-		if first, _, found := strings.Cut(forwardedHost, ","); found {
-			forwardedHost = strings.TrimSpace(first)
-		}
-		return forwardedHost
-	}
-	return c.Request.Host
 }

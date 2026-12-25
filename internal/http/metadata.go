@@ -253,13 +253,9 @@ func (mc *MetadataController) GetSyncStatus(c *gin.Context) {
 
 	// For HTMX requests, return HTML fragment with status
 	if isHTMXRequest(c) {
-		mc.respondSyncStatusHTML(c, resp)
+		c.HTML(http.StatusOK, "metadata-sync-status", resp)
 		return
 	}
 
 	c.JSON(http.StatusOK, resp)
-}
-
-func (mc *MetadataController) respondSyncStatusHTML(c *gin.Context, resp SyncStatusResponse) {
-	c.HTML(http.StatusOK, "metadata-sync-status", resp)
 }

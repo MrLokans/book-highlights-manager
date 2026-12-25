@@ -1,8 +1,6 @@
 package auth
 
 import (
-	"bufio"
-	"net"
 	"net/http"
 	"time"
 
@@ -60,11 +58,6 @@ func (w *sessionResponseWriter) writeSessionCookie() {
 	case 2: // Destroyed
 		w.sm.WriteSessionCookie(ctx, w.ResponseWriter, "", time.Time{})
 	}
-}
-
-// Implement http.Hijacker for WebSocket support
-func (w *sessionResponseWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
-	return w.ResponseWriter.Hijack()
 }
 
 // SessionLoadSave returns a Gin middleware that wraps the session manager's

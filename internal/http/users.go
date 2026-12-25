@@ -92,7 +92,7 @@ func (pc *ProfileController) ChangePassword(c *gin.Context) {
 	})
 }
 
-// GenerateToken creates a new API token for the user.
+// GenerateToken creates a new API token for the user, replacing any existing one.
 func (pc *ProfileController) GenerateToken(c *gin.Context) {
 	userID := auth.GetUserID(c)
 	if userID == 0 {
@@ -113,12 +113,6 @@ func (pc *ProfileController) GenerateToken(c *gin.Context) {
 	c.HTML(http.StatusOK, "token-result", gin.H{
 		"Token": token,
 	})
-}
-
-// RegenerateToken creates a new API token, replacing the existing one.
-func (pc *ProfileController) RegenerateToken(c *gin.Context) {
-	// Same as GenerateToken - it replaces the existing token
-	pc.GenerateToken(c)
 }
 
 // RevokeToken removes the user's API token.

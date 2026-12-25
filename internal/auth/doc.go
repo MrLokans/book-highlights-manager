@@ -13,7 +13,7 @@
 //
 // For local mode, additional configuration:
 //
-//	AUTH_SESSION_SECRET=<base64-32-bytes>  # Auto-generated if empty
+//	AUTH_SESSION_SECRET=<64 hex chars>     # Random on each start if empty
 //	AUTH_SESSION_LIFETIME=24h              # Session duration
 //	AUTH_TOKEN_EXPIRY=720h                 # API token expiry (30 days default)
 //	AUTH_BCRYPT_COST=12                    # bcrypt cost factor
@@ -23,8 +23,8 @@
 //
 // Initialize authentication in entrypoint:
 //
-//	authService := auth.NewService(userRepo, cfg.Auth)
-//	authMiddleware := auth.NewMiddleware(authService, cfg.Auth)
+//	authService := auth.NewService(db, cfg.Auth)
+//	authMiddleware := auth.NewMiddleware(authService, sessionManager, cfg.Auth)
 //	router.Use(authMiddleware.Handler())
 //
 // Extract user in handlers:

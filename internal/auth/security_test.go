@@ -261,7 +261,7 @@ func TestGetEffectiveHost(t *testing.T) {
 			router := gin.New()
 			var capturedHost string
 			router.Use(func(c *gin.Context) {
-				capturedHost = getEffectiveHost(c)
+				capturedHost = EffectiveHost(c)
 				c.Next()
 			})
 			router.GET("/test", func(c *gin.Context) {
@@ -276,7 +276,7 @@ func TestGetEffectiveHost(t *testing.T) {
 			router.ServeHTTP(rr, req)
 
 			if capturedHost != tc.expectedHost {
-				t.Errorf("getEffectiveHost() = %q, want %q", capturedHost, tc.expectedHost)
+				t.Errorf("EffectiveHost() = %q, want %q", capturedHost, tc.expectedHost)
 			}
 		})
 	}
