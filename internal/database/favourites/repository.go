@@ -71,14 +71,6 @@ func (r *Repository) GetFavouriteHighlightsByBook(bookID uint) ([]entities.Highl
 	return highlights, err
 }
 
-// GetFavouriteCount returns the total number of favourite highlights.
-func (r *Repository) GetFavouriteCount() (int64, error) {
-	var count int64
-	query := r.db.Model(&entities.Highlight{}).Where("is_favorite = ?", true)
-	err := query.Count(&count).Error
-	return count, err
-}
-
 // GetHighlightByID retrieves a highlight by ID (for FavouritesStore interface).
 func (r *Repository) GetHighlightByID(id uint) (*entities.Highlight, error) {
 	var highlight entities.Highlight

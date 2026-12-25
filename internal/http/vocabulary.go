@@ -98,30 +98,6 @@ func (vc *VocabularyController) ListWords(c *gin.Context) {
 	})
 }
 
-// GetWordsList returns lightweight word list (word + status only).
-// GET /api/vocabulary/words
-func (vc *VocabularyController) GetWordsList(c *gin.Context) {
-	words, _, err := vc.store.GetAllWords(0, 0)
-	if err != nil {
-		respondInternalError(c, err, "get words list")
-		return
-	}
-
-	// Return minimal data
-	type wordItem struct {
-		ID     uint                `json:"id"`
-		Word   string              `json:"word"`
-		Status entities.WordStatus `json:"status"`
-	}
-
-	items := make([]wordItem, len(words))
-	for i, w := range words {
-		items[i] = wordItem{ID: w.ID, Word: w.Word, Status: w.Status}
-	}
-
-	c.JSON(http.StatusOK, gin.H{"words": items})
-}
-
 // AddWord creates a new vocabulary word.
 // POST /api/vocabulary
 func (vc *VocabularyController) AddWord(c *gin.Context) {
@@ -372,23 +348,6 @@ func (vc *VocabularyController) GetWordsByHighlight(c *gin.Context) {
 	}
 
 	c.JSON(http.StatusOK, gin.H{"words": words})
-}
-
-// GetVocabularyStats returns vocabulary statistics.
-// GET /api/vocabulary/stats
-func (vc *VocabularyController) GetVocabularyStats(c *gin.Context) {
-	total, pending, enriched, failed, err := vc.store.GetVocabularyStats()
-	if err != nil {
-		respondInternalError(c, err, "get vocabulary stats")
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"total":    total,
-		"pending":  pending,
-		"enriched": enriched,
-		"failed":   failed,
-	})
 }
 
 // SearchWords searches vocabulary words.

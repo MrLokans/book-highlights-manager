@@ -64,36 +64,6 @@
 <div hx-get="/settings/readwise" hx-trigger="load" hx-target="#readwise-sync-container" hx-swap="innerHTML"></div>
 {{ end }}
 
-{{ define "readwise-sync-status" }}
-<div class="sync-status-panel">
-    {{ if .status.LastSyncAt }}
-    <div class="sync-last-run">
-        <strong>Last sync:</strong>
-        {{ if eq .status.Status "success" }}
-        <span class="status-dot success"></span>
-        {{ else if eq .status.Status "failed" }}
-        <span class="status-dot error"></span>
-        {{ else if eq .status.Status "running" }}
-        <span class="status-dot warning"></span>
-        {{ end }}
-        <span>{{ .status.LastSyncAt }}</span>
-    </div>
-    {{ if .status.Message }}
-    <div class="sync-message">{{ .status.Message }}</div>
-    {{ end }}
-    {{ end }}
-    {{ if .is_syncing }}
-    <div class="alert alert-warning">
-        <span class="spinner"></span> Sync in progress...
-    </div>
-    {{ else if and .is_running .next_run }}
-    <div class="sync-next-run">
-        <strong>Next sync:</strong> {{ .next_run }}
-    </div>
-    {{ end }}
-</div>
-{{ end }}
-
 {{ define "validation-result" }}
 {{ if .valid }}
 <div class="alert alert-success">

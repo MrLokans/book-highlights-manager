@@ -146,21 +146,6 @@ func TestObsidianSyncController_ValidateDirectory(t *testing.T) {
 	})
 }
 
-func TestObsidianSyncController_GetStatus(t *testing.T) {
-	controller, cleanup := setupObsidianTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.GET("/settings/obsidian/status", controller.GetStatus)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/settings/obsidian/status", nil)
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 func TestObsidianSyncController_NilStore(t *testing.T) {
 	controller := NewObsidianSyncController(nil, nil)
 

@@ -285,34 +285,6 @@ func (c *ObsidianSyncController) SyncNow(ctx *gin.Context) {
 	})
 }
 
-// GetStatus returns just the sync status (for polling)
-func (c *ObsidianSyncController) GetStatus(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Settings store not available"})
-		return
-	}
-
-	status := c.settingsStore.GetObsidianSyncStatus()
-	var nextRun *time.Time
-	isRunning := false
-	if c.scheduler != nil {
-		nextRun = c.scheduler.GetNextRunTime()
-		isRunning = c.scheduler.IsRunning()
-	}
-
-	response := gin.H{
-		"status":     status,
-		"next_run":   nextRun,
-		"is_running": isRunning,
-	}
-
-	if strings.Contains(ctx.GetHeader("Accept"), "application/json") {
-		ctx.JSON(http.StatusOK, response)
-	} else {
-		ctx.HTML(http.StatusOK, "obsidian-sync-status", response)
-	}
-}
-
 // validateExportDirectory validates and normalizes an export directory path
 func validateExportDirectory(rawPath string) (string, error) {
 	path := strings.TrimSpace(rawPath)

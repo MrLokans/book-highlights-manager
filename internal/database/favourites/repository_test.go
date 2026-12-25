@@ -113,21 +113,6 @@ func TestRepository_GetFavouriteHighlightsByBook(t *testing.T) {
 	assert.Equal(t, "Book1 Fav", highlights[0].Text)
 }
 
-func TestRepository_GetFavouriteCount(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	book := createTestBook(t, db, "Test Book")
-	createTestHighlight(t, db, book.ID, "Fav 1", true)
-	createTestHighlight(t, db, book.ID, "Fav 2", true)
-	createTestHighlight(t, db, book.ID, "Not Fav", false)
-
-	count, err := repo.GetFavouriteCount()
-
-	require.NoError(t, err)
-	assert.Equal(t, int64(2), count)
-}
-
 func TestRepository_GetHighlightByID(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

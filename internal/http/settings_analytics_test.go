@@ -85,23 +85,6 @@ func TestAnalyticsSettingsController_SaveSettings(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
-func TestAnalyticsSettingsController_ToggleAnalytics(t *testing.T) {
-	controller, cleanup := setupAnalyticsTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.POST("/settings/analytics/toggle", controller.ToggleAnalytics)
-
-	form := url.Values{"enabled": {"true"}}
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/analytics/toggle", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 func TestAnalyticsSettingsController_ClearSettings(t *testing.T) {
 	controller, cleanup := setupAnalyticsTest(t)
 	defer cleanup()
@@ -111,21 +94,6 @@ func TestAnalyticsSettingsController_ClearSettings(t *testing.T) {
 
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/settings/analytics/clear", nil)
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestAnalyticsSettingsController_PreviewScriptTag_JSON(t *testing.T) {
-	controller, cleanup := setupAnalyticsTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.GET("/settings/analytics/preview", controller.PreviewScriptTag)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/settings/analytics/preview", nil)
 	req.Header.Set("Accept", "application/json")
 	router.ServeHTTP(w, req)
 

@@ -72,49 +72,6 @@ func (fc *FavouritesController) RemoveFavourite(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "favourite removed", "highlight": highlight})
 }
 
-// ListFavourites returns all favourite highlights with pagination.
-// GET /api/highlights/favourites
-func (fc *FavouritesController) ListFavourites(c *gin.Context) {
-	p := ParsePagination(c)
-
-	highlights, total, err := fc.store.GetFavouriteHighlights(p.Limit, p.Offset)
-	if err != nil {
-		respondInternalError(c, err, "list favourites")
-		return
-	}
-
-	data := gin.H{
-		"Highlights": highlights,
-		"Total":      total,
-		"Limit":      p.Limit,
-		"Offset":     p.Offset,
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "favourites-list", data)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"highlights": highlights,
-		"total":      total,
-		"limit":      p.Limit,
-		"offset":     p.Offset,
-	})
-}
-
-// GetFavouriteCount returns the total count of favourites.
-// GET /api/highlights/favourites/count
-func (fc *FavouritesController) GetFavouriteCount(c *gin.Context) {
-	count, err := fc.store.GetFavouriteCount()
-	if err != nil {
-		respondInternalError(c, err, "get favourite count")
-		return
-	}
-
-	respondHTMXOrJSON(c, "favourite-count", gin.H{"Count": count})
-}
-
 // FavouritesPage renders the favourites page.
 // GET /favourites
 func (fc *FavouritesController) FavouritesPage(c *gin.Context) {

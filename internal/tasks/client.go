@@ -1,4 +1,4 @@
-// Package tasks implements background job queues for async processing.
+// Package tasks implements background job processing with backlite.
 package tasks
 
 import (

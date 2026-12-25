@@ -473,66 +473,6 @@ func TestRepository_RemoveTagFromHighlight_NonExistentHighlight(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestRepository_GetBooksByTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book1 := testutil.SeedBook(t, db, "Tagged Book", "Author", source.ID)
-	testutil.SeedBook(t, db, "Untagged Book", "Author", source.ID)
-	tag := testutil.SeedTag(t, db, "fiction")
-
-	require.NoError(t, repo.AddTagToBook(book1.ID, tag.ID))
-
-	books, err := repo.GetBooksByTag(tag.ID)
-	require.NoError(t, err)
-	require.Len(t, books, 1)
-	assert.Equal(t, "Tagged Book", books[0].Title)
-}
-
-func TestRepository_GetBooksByTag_ViaHighlight(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Book With Tagged Highlight", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "tagged text")
-	tag := testutil.SeedTag(t, db, "important")
-
-	require.NoError(t, repo.AddTagToHighlight(highlight.ID, tag.ID))
-
-	// Book should appear via highlight tag association
-	books, err := repo.GetBooksByTag(tag.ID)
-	require.NoError(t, err)
-	require.Len(t, books, 1)
-	assert.Equal(t, "Book With Tagged Highlight", books[0].Title)
-}
-
-func TestRepository_GetBooksByTag_NonExistentTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.GetBooksByTag(99999)
-	assert.Error(t, err)
-}
-
-func TestRepository_GetBooksByTag_MultipleBooks(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book1 := testutil.SeedBook(t, db, "First Book", "Author", source.ID)
-	book2 := testutil.SeedBook(t, db, "Second Book", "Author", source.ID)
-	tag := testutil.SeedTag(t, db, "shared-name")
-
-	require.NoError(t, repo.AddTagToBook(book1.ID, tag.ID))
-	require.NoError(t, repo.AddTagToBook(book2.ID, tag.ID))
-
-	books, err := repo.GetBooksByTag(tag.ID)
-	require.NoError(t, err)
-	assert.Len(t, books, 2)
-}
-
 func TestRepository_GetBookByID(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

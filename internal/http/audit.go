@@ -67,53 +67,6 @@ func (ac *AuditController) AuditLogPage(c *gin.Context) {
 	})
 }
 
-// GetAuditEvents returns paginated audit events as JSON
-// GET /api/audit
-func (ac *AuditController) GetAuditEvents(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "25"))
-
-	if page < 1 {
-		page = 1
-	}
-	if limit < 1 || limit > 100 {
-		limit = 25
-	}
-
-	eventType := c.Query("type")
-	offset := (page - 1) * limit
-
-	var events []entities.AuditEvent
-	var total int64
-	var err error
-
-	if eventType != "" {
-		events, total, err = ac.auditService.GetEventsByType(entities.AuditEventType(eventType), limit, offset)
-	} else {
-		events, total, err = ac.auditService.GetEvents(limit, offset)
-	}
-
-	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{
-			"error": "Failed to load audit events",
-		})
-		return
-	}
-
-	totalPages := (int(total) + limit - 1) / limit
-	if totalPages < 1 {
-		totalPages = 1
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"events":       events,
-		"page":         page,
-		"limit":        limit,
-		"total_pages":  totalPages,
-		"total_events": total,
-	})
-}
-
 func getEventTypes() []EventTypeOption {
 	return []EventTypeOption{
 		{Value: "", Label: "All Events"},

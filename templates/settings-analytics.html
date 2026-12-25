@@ -59,14 +59,3 @@
 <div class="{{ if .Success }}alert alert-success{{ else }}alert alert-error{{ end }}">{{ if .Success }}Saved.{{ else }}{{ .Error }}{{ end }}</div>
 {{ if .Success }}{{ template "analytics-settings" . }}{{ else }}<div hx-get="/settings/analytics" hx-trigger="load" hx-target="#analytics-settings-container" hx-swap="innerHTML"></div>{{ end }}
 {{ end }}
-
-{{ define "analytics-preview" }}
-<div class="script-preview">
-    {{ if .Enabled }}
-    <p>Script tag preview for <strong>{{ .Domain }}</strong>:</p>
-    <pre class="code-preview"><code>{{ .ScriptTag }}</code></pre>
-    {{ else }}
-    <p>Analytics is disabled. Enable it and set a domain to see the script tag.</p>
-    {{ end }}
-</div>
-{{ end }}

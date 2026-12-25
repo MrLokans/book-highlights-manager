@@ -153,45 +153,6 @@ func (c *AnalyticsSettingsController) ClearAnalyticsSettings(ctx *gin.Context) {
 	c.respondSuccess(ctx)
 }
 
-// ToggleAnalytics enables or disables analytics
-func (c *AnalyticsSettingsController) ToggleAnalytics(ctx *gin.Context) {
-	var req struct {
-		Enabled bool `form:"enabled" json:"enabled"`
-	}
-	if err := ctx.ShouldBind(&req); err != nil {
-		c.respondError(ctx, "Invalid request: "+err.Error())
-		return
-	}
-
-	if err := c.store.SetEnabled(req.Enabled); err != nil {
-		c.respondError(ctx, "Failed to toggle analytics: "+err.Error())
-		return
-	}
-
-	c.respondSuccess(ctx)
-}
-
-// PreviewScriptTag returns the generated script tag for preview
-func (c *AnalyticsSettingsController) PreviewScriptTag(ctx *gin.Context) {
-	cfg := c.store.GetEffectiveConfig()
-	scriptTag := analytics.GenerateScriptTag(cfg)
-
-	if strings.Contains(ctx.GetHeader("Accept"), "application/json") {
-		ctx.JSON(http.StatusOK, gin.H{
-			"script_tag": string(scriptTag),
-			"enabled":    cfg.Enabled,
-			"domain":     cfg.Domain,
-		})
-		return
-	}
-
-	ctx.HTML(http.StatusOK, "analytics-preview", gin.H{
-		"ScriptTag": scriptTag,
-		"Enabled":   cfg.Enabled,
-		"Domain":    cfg.Domain,
-	})
-}
-
 func (c *AnalyticsSettingsController) respondError(ctx *gin.Context, errMsg string) {
 	if strings.Contains(ctx.GetHeader("Accept"), "application/json") {
 		ctx.JSON(http.StatusBadRequest, gin.H{

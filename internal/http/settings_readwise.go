@@ -308,34 +308,3 @@ func (c *ReadwiseSyncController) SyncNow(ctx *gin.Context) {
 		"Message": "Sync started in background",
 	})
 }
-
-// GetStatus returns just the sync status (for polling)
-func (c *ReadwiseSyncController) GetStatus(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Settings store not available"})
-		return
-	}
-
-	status := c.settingsStore.GetReadwiseSyncStatus()
-	var nextRun *time.Time
-	isRunning := false
-	isSyncing := false
-	if c.scheduler != nil {
-		nextRun = c.scheduler.GetNextRunTime()
-		isRunning = c.scheduler.IsRunning()
-		isSyncing = c.scheduler.IsSyncing()
-	}
-
-	response := gin.H{
-		"status":     status,
-		"next_run":   nextRun,
-		"is_running": isRunning,
-		"is_syncing": isSyncing,
-	}
-
-	if strings.Contains(ctx.GetHeader("Accept"), "application/json") {
-		ctx.JSON(http.StatusOK, response)
-	} else {
-		ctx.HTML(http.StatusOK, "readwise-sync-status", response)
-	}
-}

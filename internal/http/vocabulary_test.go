@@ -115,27 +115,6 @@ func TestVocabularyController_ListWords_HTMX(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "TEMPLATE:vocabulary-list")
 }
 
-func TestVocabularyController_GetWordsList(t *testing.T) {
-	store := &mockVocabStore{
-		words: []entities.Word{
-			{Word: "test", Status: entities.WordStatusPending},
-		},
-		total: 1,
-	}
-	controller := NewVocabularyController(store, nil, nil)
-
-	router := newTestRouter(t)
-	router.GET("/api/vocabulary/words", controller.GetWordsList)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/vocabulary/words", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	var resp map[string]any
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
-}
-
 func TestVocabularyController_AddWord(t *testing.T) {
 	t.Run("adds word successfully", func(t *testing.T) {
 		store := &mockVocabStore{}
@@ -212,24 +191,6 @@ func TestVocabularyController_DeleteWord(t *testing.T) {
 	router.ServeHTTP(w, req)
 
 	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestVocabularyController_GetVocabularyStats(t *testing.T) {
-	store := &mockVocabStore{statsTotal: 10, statsPend: 3, statsEnr: 5, statsFail: 2}
-	controller := NewVocabularyController(store, nil, nil)
-
-	router := newTestRouter(t)
-	router.GET("/api/vocabulary/stats", controller.GetVocabularyStats)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/api/vocabulary/stats", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	var resp map[string]any
-	require.NoError(t, json.Unmarshal(w.Body.Bytes(), &resp))
-	assert.Equal(t, float64(10), resp["total"])
-	assert.Equal(t, float64(5), resp["enriched"])
 }
 
 func TestVocabularyController_SearchWords(t *testing.T) {

@@ -23,42 +23,6 @@ func NewTasksController(client *tasks.Client) *TasksController {
 	return &TasksController{client: client}
 }
 
-// TaskInfo represents basic information about a task.
-type TaskInfo struct {
-	ID        string `json:"id"`
-	Queue     string `json:"queue"`
-	Status    string `json:"status"`
-	CreatedAt string `json:"created_at,omitempty"`
-}
-
-// TaskTypeInfo describes an available task type.
-type TaskTypeInfo struct {
-	Type        string `json:"type"`
-	Description string `json:"description"`
-	Queue       string `json:"queue"`
-}
-
-// ListTaskTypes handles GET /api/tasks/types
-// Returns the list of available task types that can be triggered.
-func (tc *TasksController) ListTaskTypes(c *gin.Context) {
-	types := []TaskTypeInfo{
-		{
-			Type:        "enrich_book",
-			Description: "Enrich a single book's metadata from OpenLibrary",
-			Queue:       "enrich_book",
-		},
-		{
-			Type:        "enrich_all_books",
-			Description: "Enrich all books missing metadata",
-			Queue:       "enrich_all_books",
-		},
-	}
-
-	c.JSON(http.StatusOK, gin.H{
-		"task_types": types,
-	})
-}
-
 // GetTaskStatus handles GET /api/tasks/:id
 // Returns the status of a specific task.
 func (tc *TasksController) GetTaskStatus(c *gin.Context) {

@@ -329,38 +329,6 @@ func TestTagsController_AddTagToHighlight(t *testing.T) {
 	})
 }
 
-func TestTagsController_GetBooksByTag(t *testing.T) {
-	t.Run("returns books with specific tag", func(t *testing.T) {
-		deps, cleanup := setupTagsTestDB(t)
-		defer cleanup()
-
-		book1 := &entities.Book{Title: "Book 1", Author: "Author"}
-		book2 := &entities.Book{Title: "Book 2", Author: "Author"}
-		require.NoError(t, deps.booksRepo.SaveBook(book1))
-		require.NoError(t, deps.booksRepo.SaveBook(book2))
-
-		tag, err := deps.tagsRepo.CreateTag("fiction")
-		require.NoError(t, err)
-		require.NoError(t, deps.tagsRepo.AddTagToBook(1, tag.ID))
-
-		controller := NewTagsController(deps.tagsRepo, nil)
-		router := gin.New()
-		router.GET("/api/tags/:id/books", controller.GetBooksByTag)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("GET", "/api/tags/1/books", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		var books []entities.Book
-		err = json.Unmarshal(w.Body.Bytes(), &books)
-		require.NoError(t, err)
-		assert.Len(t, books, 1)
-		assert.Equal(t, "Book 1", books[0].Title)
-	})
-}
-
 func TestTagsController_RemoveTagFromHighlight(t *testing.T) {
 	deps, cleanup := setupTagsTestDB(t)
 	defer cleanup()

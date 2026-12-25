@@ -180,37 +180,6 @@ func (r *Repository) RemoveTagFromBook(bookID, tagID uint) error {
 	return r.DeleteTagIfOrphan(tagID)
 }
 
-// GetBooksByTag retrieves books that have a specific tag.
-func (r *Repository) GetBooksByTag(tagID uint) ([]entities.Book, error) {
-	var tag entities.Tag
-	if err := r.db.First(&tag, tagID).Error; err != nil {
-		return nil, err
-	}
-
-	var books []entities.Book
-
-	subQuery := `
-		books.id IN (
-			SELECT book_id FROM book_tags WHERE tag_id = ?
-		) OR books.id IN (
-			SELECT book_id FROM highlights
-			JOIN highlight_tags ON highlights.id = highlight_tags.highlight_id
-			WHERE highlight_tags.tag_id = ?
-		)
-	`
-
-	query := r.db.
-		Preload("Highlights", func(db *gorm.DB) *gorm.DB {
-			return db.Order("location_value ASC, highlighted_at ASC")
-		}).
-		Preload("Source").
-		Preload("Tags").
-		Where(subQuery, tagID, tagID)
-
-	err := query.Find(&books).Error
-	return books, err
-}
-
 // GetBookByID retrieves a book by ID (for TagStore interface).
 func (r *Repository) GetBookByID(id uint) (*entities.Book, error) {
 	var book entities.Book

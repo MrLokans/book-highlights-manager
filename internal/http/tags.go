@@ -256,23 +256,6 @@ func (tc *TagsController) RemoveTagFromHighlight(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "tag removed", "tags": highlight.Tags})
 }
 
-// GetBooksByTag returns all books with a specific tag
-// GET /api/tags/:id/books
-func (tc *TagsController) GetBooksByTag(c *gin.Context) {
-	tagID, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
-	books, err := tc.store.GetBooksByTag(tagID)
-	if err != nil {
-		respondInternalError(c, err, "get books by tag")
-		return
-	}
-
-	respondHTMXOrJSON(c, "book-list", books)
-}
-
 // TagSuggest returns tag suggestions for autocomplete
 // GET /api/tags/suggest?q=query
 func (tc *TagsController) TagSuggest(c *gin.Context) {

@@ -29,7 +29,7 @@ curl -X POST http://localhost:8080/api/books/123/enrich
 
 ```bash
 # Import Kindle clippings
-curl -X POST http://localhost:8080/import/kindle \
+curl -X POST http://localhost:8080/settings/kindle/import \
   -F "clippings_file=@My Clippings.txt"
 ```
 

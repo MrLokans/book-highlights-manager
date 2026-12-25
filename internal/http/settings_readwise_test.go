@@ -98,21 +98,6 @@ func TestReadwiseSyncController_ResetSettings(t *testing.T) {
 	assert.Equal(t, http.StatusOK, w.Code)
 }
 
-func TestReadwiseSyncController_GetStatus_JSON(t *testing.T) {
-	controller, cleanup := setupReadwiseTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.GET("/settings/readwise/status", controller.GetStatus)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/settings/readwise/status", nil)
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 func TestReadwiseSyncController_NilStore(t *testing.T) {
 	controller := NewReadwiseSyncController(nil, nil, nil)
 

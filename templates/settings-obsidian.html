@@ -54,27 +54,3 @@
 <div class="{{ if .Success }}alert alert-success{{ else }}alert alert-error{{ end }}">{{ if .Success }}{{ if .Message }}{{ .Message }}{{ else }}Saved.{{ end }}{{ else }}{{ .Error }}{{ end }}</div>
 <div hx-get="/settings/obsidian" hx-trigger="load" hx-target="#obsidian-sync-container" hx-swap="innerHTML"></div>
 {{ end }}
-
-{{ define "obsidian-sync-status" }}
-<div class="sync-status-panel">
-    {{ if .status.LastSyncAt }}
-    <div class="sync-last-run">
-        <strong>Last sync:</strong>
-        {{ if eq .status.Status "success" }}
-        <span class="status-dot success"></span>
-        {{ else if eq .status.Status "failed" }}
-        <span class="status-dot error"></span>
-        {{ end }}
-        <span>{{ .status.LastSyncAt }}</span>
-    </div>
-    {{ if .status.Message }}
-    <div class="sync-message">{{ .status.Message }}</div>
-    {{ end }}
-    {{ end }}
-    {{ if and .is_running .next_run }}
-    <div class="sync-next-run">
-        <strong>Next sync:</strong> {{ .next_run }}
-    </div>
-    {{ end }}
-</div>
-{{ end }}

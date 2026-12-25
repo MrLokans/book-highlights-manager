@@ -258,7 +258,6 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		router.POST("/api/tags", tagsController.CreateTag)
 		router.DELETE("/api/tags/:id", tagsController.DeleteTag)
 		router.GET("/api/tags/suggest", tagsController.TagSuggest)
-		router.GET("/api/tags/:id/books", tagsController.GetBooksByTag)
 		router.POST("/api/books/:id/tags", tagsController.AddTagToBook)
 		router.DELETE("/api/books/:id/tags/:tagId", tagsController.RemoveTagFromBook)
 		router.POST("/api/highlights/:id/tags", tagsController.AddTagToHighlight)
@@ -278,7 +277,6 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 	// Task management endpoints
 	if cfg.TaskClient != nil {
 		tasksController := NewTasksController(cfg.TaskClient)
-		router.GET("/api/tasks/types", tasksController.ListTaskTypes)
 		router.GET("/api/tasks/:id", tasksController.GetTaskStatus)
 		router.POST("/api/tasks/:type/run", tasksController.RunTask)
 	}
@@ -288,8 +286,6 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		favouritesController := NewFavouritesController(cfg.FavouritesStore)
 		router.POST("/api/highlights/:id/favourite", favouritesController.AddFavourite)
 		router.DELETE("/api/highlights/:id/favourite", favouritesController.RemoveFavourite)
-		router.GET("/api/highlights/favourites", favouritesController.ListFavourites)
-		router.GET("/api/highlights/favourites/count", favouritesController.GetFavouriteCount)
 		router.GET("/favourites", favouritesController.FavouritesPage)
 	}
 
@@ -297,9 +293,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 	if cfg.VocabularyStore != nil {
 		vocabController := NewVocabularyController(cfg.VocabularyStore, cfg.DictionaryClient, cfg.TaskClient)
 		router.GET("/api/vocabulary", vocabController.ListWords)
-		router.GET("/api/vocabulary/words", vocabController.GetWordsList)
 		router.POST("/api/vocabulary", vocabController.AddWord)
-		router.GET("/api/vocabulary/stats", vocabController.GetVocabularyStats)
 		router.GET("/api/vocabulary/search", vocabController.SearchWords)
 		router.GET("/api/vocabulary/:id", vocabController.GetWord)
 		router.PATCH("/api/vocabulary/:id", vocabController.UpdateWord)
@@ -329,18 +323,12 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 	router.POST("/settings/applebooks/import", appleBooksImporter.Import)
 	router.POST("/settings/kindle/import", kindleImporter.Import)
 
-	// Demo mode status endpoint (always available)
-	demoController := NewDemoController(cfg.DemoMiddleware)
-	router.GET("/api/demo/status", demoController.GetStatus)
-
 	// Analytics settings routes (if PlausibleStore is available)
 	if cfg.PlausibleStore != nil {
 		analyticsController := NewAnalyticsSettingsController(cfg.PlausibleStore)
 		router.GET("/settings/analytics", analyticsController.GetAnalyticsSettings)
 		router.POST("/settings/analytics/save", analyticsController.SaveAnalyticsSettings)
 		router.POST("/settings/analytics/clear", analyticsController.ClearAnalyticsSettings)
-		router.POST("/settings/analytics/toggle", analyticsController.ToggleAnalytics)
-		router.GET("/settings/analytics/preview", analyticsController.PreviewScriptTag)
 	}
 
 	// Obsidian sync settings routes (if SettingsStore is available)
@@ -351,7 +339,6 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		router.POST("/settings/obsidian/reset", obsidianSyncController.ResetSettings)
 		router.POST("/settings/obsidian/validate-directory", obsidianSyncController.ValidateDirectory)
 		router.POST("/settings/obsidian/sync-now", obsidianSyncController.SyncNow)
-		router.GET("/settings/obsidian/status", obsidianSyncController.GetStatus)
 	}
 
 	// Readwise sync settings routes (if SettingsStore and ReadwiseClient are available)
@@ -362,14 +349,12 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 		router.POST("/settings/readwise/reset", readwiseSyncController.ResetSettings)
 		router.POST("/settings/readwise/validate-token", readwiseSyncController.ValidateToken)
 		router.POST("/settings/readwise/sync-now", readwiseSyncController.SyncNow)
-		router.GET("/settings/readwise/status", readwiseSyncController.GetStatus)
 	}
 
 	// Audit log routes (admin-only, requires AuditService)
 	if cfg.AuditService != nil {
 		auditController := NewAuditController(cfg.AuditService)
 		router.GET("/audit", auditController.AuditLogPage)
-		router.GET("/api/audit", auditController.GetAuditEvents)
 	}
 
 	router.NoRoute(func(c *gin.Context) {
