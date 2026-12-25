@@ -7,13 +7,10 @@ type AuditEventType string
 
 // Audit event types.
 const (
-	AuditEventImport         AuditEventType = "import"
-	AuditEventExport         AuditEventType = "export"
-	AuditEventDelete         AuditEventType = "delete"
-	AuditEventMetadataEnrich AuditEventType = "metadata_enrich"
-	AuditEventSync           AuditEventType = "sync"
-	AuditEventAuth           AuditEventType = "auth"
-	AuditEventSettings       AuditEventType = "settings"
+	AuditEventImport AuditEventType = "import"
+	AuditEventDelete AuditEventType = "delete"
+	AuditEventSync   AuditEventType = "sync"
+	AuditEventAuth   AuditEventType = "auth"
 )
 
 // AuditStatus indicates whether an audited operation succeeded or failed.

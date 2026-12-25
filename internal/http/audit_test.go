@@ -55,7 +55,11 @@ func TestAuditController_AuditLogPage_WithTypeFilter(t *testing.T) {
 }
 
 func TestGetEventTypes(t *testing.T) {
-	types := getEventTypes()
-	assert.GreaterOrEqual(t, len(types), 7)
-	assert.Equal(t, "", types[0].Value) // "All Events"
+	assert.Equal(t, []EventTypeOption{
+		{Value: "", Label: "All Events"},
+		{Value: "import", Label: "Import"},
+		{Value: "delete", Label: "Delete"},
+		{Value: "sync", Label: "Sync"},
+		{Value: "auth", Label: "Authentication"},
+	}, getEventTypes())
 }

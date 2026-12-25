@@ -111,7 +111,7 @@ func TestService_LogAuth(t *testing.T) {
 	svc, db := setupTestService(t)
 
 	t.Run("successful login", func(t *testing.T) {
-		svc.LogAuth(1, "login", "192.168.1.1", "Mozilla/5.0", true)
+		svc.LogAuth(1, "login", "Signed in", "192.168.1.1", "Mozilla/5.0", true)
 
 		time.Sleep(50 * time.Millisecond)
 
@@ -123,7 +123,7 @@ func TestService_LogAuth(t *testing.T) {
 	})
 
 	t.Run("failed login", func(t *testing.T) {
-		svc.LogAuth(0, "login_failed", "10.0.0.1", "curl/7.68.0", false)
+		svc.LogAuth(0, "login_failed", "Failed sign-in", "10.0.0.1", "curl/7.68.0", false)
 
 		time.Sleep(50 * time.Millisecond)
 
@@ -132,20 +132,6 @@ func TestService_LogAuth(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, entities.AuditStatusFailed, event.Status)
 	})
-}
-
-func TestService_LogSettings(t *testing.T) {
-	svc, db := setupTestService(t)
-
-	svc.LogSettings(1, "dropbox_connected", "Connected Dropbox account: user@example.com")
-
-	time.Sleep(50 * time.Millisecond)
-
-	var event entities.AuditEvent
-	err := db.Where("action = ?", "dropbox_connected").First(&event).Error
-	require.NoError(t, err)
-	assert.Equal(t, entities.AuditEventSettings, event.EventType)
-	assert.Contains(t, event.Description, "user@example.com")
 }
 
 func TestService_GetEvents(t *testing.T) {

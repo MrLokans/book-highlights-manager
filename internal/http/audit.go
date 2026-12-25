@@ -71,12 +71,9 @@ func getEventTypes() []EventTypeOption {
 	return []EventTypeOption{
 		{Value: "", Label: "All Events"},
 		{Value: string(entities.AuditEventImport), Label: "Import"},
-		{Value: string(entities.AuditEventExport), Label: "Export"},
 		{Value: string(entities.AuditEventDelete), Label: "Delete"},
-		{Value: string(entities.AuditEventMetadataEnrich), Label: "Metadata Enrichment"},
 		{Value: string(entities.AuditEventSync), Label: "Sync"},
 		{Value: string(entities.AuditEventAuth), Label: "Authentication"},
-		{Value: string(entities.AuditEventSettings), Label: "Settings"},
 	}
 }
 

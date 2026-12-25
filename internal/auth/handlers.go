@@ -10,6 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/mrlokans/assistant/internal/audit"
 	"github.com/mrlokans/assistant/internal/config"
 )
 
@@ -62,10 +63,11 @@ type Controller struct {
 	templates      *template.Template
 	config         config.Auth
 	rateLimiter    *RateLimiter
+	auditService   *audit.Service
 }
 
 // NewController creates a new authentication controller.
-func NewController(service *Service, sessionManager *SessionManager, templatesPath string, cfg config.Auth, version string) (*Controller, error) {
+func NewController(service *Service, sessionManager *SessionManager, templatesPath string, cfg config.Auth, version string, auditService *audit.Service) (*Controller, error) {
 	// Parse auth templates
 	pattern := filepath.Join(templatesPath, "auth", "*.html")
 	tmpl, err := template.New("").Funcs(AssetFuncs(version)).ParseGlob(pattern)
@@ -87,6 +89,7 @@ func NewController(service *Service, sessionManager *SessionManager, templatesPa
 		templates:      tmpl,
 		config:         cfg,
 		rateLimiter:    rateLimiter,
+		auditService:   auditService,
 	}, nil
 }
 
@@ -161,14 +164,23 @@ func (ac *Controller) Login(c *gin.Context) {
 	// Authenticate user
 	user, err := ac.service.Authenticate(username, password)
 	if err != nil {
-		// Record failed attempt for rate limiting
-		if ac.rateLimiter != nil {
-			ac.rateLimiter.RecordFailure(clientIP, username)
+		locked := errors.Is(err, ErrAccountLocked)
+		errorMsg := "Invalid username or password"
+		if locked {
+			errorMsg = "Account is locked. Please try again later."
 		}
 
-		errorMsg := "Invalid username or password"
-		if errors.Is(err, ErrAccountLocked) {
-			errorMsg = "Account is locked. Please try again later."
+		// Record failed attempt for rate limiting
+		if ac.rateLimiter != nil {
+			lockedNow, _ := ac.rateLimiter.RecordFailure(clientIP, username)
+			locked = locked || lockedNow
+		}
+
+		// The typed username is left out: people sometimes type their password there.
+		if locked {
+			ac.logAuth(c, 0, "login_lockout", "Sign-in locked after too many failures from "+clientIP, false)
+		} else {
+			ac.logAuth(c, 0, "login_failed", "Failed sign-in from "+clientIP, false)
 		}
 
 		ac.renderTemplate(c, "login.html", gin.H{
@@ -200,7 +212,14 @@ func (ac *Controller) Login(c *gin.Context) {
 		}
 	}
 
+	ac.logAuth(c, user.ID, "login", "Signed in from "+clientIP, true)
 	c.Redirect(http.StatusFound, next)
+}
+
+func (ac *Controller) logAuth(c *gin.Context, userID uint, action, description string, success bool) {
+	if ac.auditService != nil {
+		ac.auditService.LogAuth(userID, action, description, c.ClientIP(), c.Request.UserAgent(), success)
+	}
 }
 
 // Logout destroys the session and redirects to login.

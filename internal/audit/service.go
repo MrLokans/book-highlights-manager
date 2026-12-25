@@ -60,24 +60,6 @@ func (s *Service) LogImport(userID uint, source, description string, booksCount,
 	s.LogAsync(event)
 }
 
-// LogExport records an export event.
-func (s *Service) LogExport(userID uint, description string, err error) {
-	event := &entities.AuditEvent{
-		UserID:      userID,
-		EventType:   entities.AuditEventExport,
-		Action:      "markdown_export",
-		Description: description,
-		Status:      entities.AuditStatusSuccess,
-	}
-
-	if err != nil {
-		event.Status = entities.AuditStatusFailed
-		event.ErrorMsg = truncate(err.Error(), 500)
-	}
-
-	s.LogAsync(event)
-}
-
 // LogDelete records a deletion event.
 func (s *Service) LogDelete(userID uint, entityType string, entityID uint, entityName string, permanent bool) {
 	action := entityType + "_delete"
@@ -99,51 +81,19 @@ func (s *Service) LogDelete(userID uint, entityType string, entityID uint, entit
 }
 
 // LogAuth records an authentication event.
-func (s *Service) LogAuth(userID uint, action string, ipAddr, userAgent string, success bool) {
+func (s *Service) LogAuth(userID uint, action, description, ipAddr, userAgent string, success bool) {
 	event := &entities.AuditEvent{
-		UserID:    userID,
-		EventType: entities.AuditEventAuth,
-		Action:    action,
-		IPAddress: ipAddr,
-		UserAgent: truncate(userAgent, 500),
-		Status:    entities.AuditStatusSuccess,
+		UserID:      userID,
+		EventType:   entities.AuditEventAuth,
+		Action:      action,
+		Description: description,
+		IPAddress:   ipAddr,
+		UserAgent:   truncate(userAgent, 500),
+		Status:      entities.AuditStatusSuccess,
 	}
 
 	if !success {
 		event.Status = entities.AuditStatusFailed
-	}
-
-	s.LogAsync(event)
-}
-
-// LogSettings records a settings change event.
-func (s *Service) LogSettings(userID uint, action, description string) {
-	event := &entities.AuditEvent{
-		UserID:      userID,
-		EventType:   entities.AuditEventSettings,
-		Action:      action,
-		Description: description,
-		Status:      entities.AuditStatusSuccess,
-	}
-
-	s.LogAsync(event)
-}
-
-// LogMetadataEnrich records a metadata enrichment event.
-func (s *Service) LogMetadataEnrich(userID uint, description string, bookID uint, err error) {
-	event := &entities.AuditEvent{
-		UserID:      userID,
-		EventType:   entities.AuditEventMetadataEnrich,
-		Action:      "book_enrich",
-		Description: description,
-		EntityType:  "book",
-		EntityID:    &bookID,
-		Status:      entities.AuditStatusSuccess,
-	}
-
-	if err != nil {
-		event.Status = entities.AuditStatusFailed
-		event.ErrorMsg = truncate(err.Error(), 500)
 	}
 
 	s.LogAsync(event)

@@ -173,7 +173,7 @@ func NewRouter(cfg RouterConfig) *gin.Engine {
 
 	// Register auth routes if auth service is available
 	if cfg.AuthService != nil && cfg.AuthService.IsAuthEnabled() {
-		authController, err := auth.NewController(cfg.AuthService, cfg.SessionManager, cfg.TemplatesPath, cfg.AuthConfig, cfg.Version)
+		authController, err := auth.NewController(cfg.AuthService, cfg.SessionManager, cfg.TemplatesPath, cfg.AuthConfig, cfg.Version, cfg.AuditService)
 		if err == nil {
 			authController.RegisterRoutes(router)
 
