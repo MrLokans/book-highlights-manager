@@ -8,6 +8,7 @@ on:
 env:
   REGISTRY: ghcr.io
   IMAGE_NAME: ${{ github.repository_owner }}/highlights-manager
+  CACHE_REF: ghcr.io/mrlokans/highlights-manager:buildcache # lowercase, unlike repository_owner
 
 jobs:
   build:
@@ -57,5 +58,6 @@ jobs:
           build-args: |
             VERSION=${{ github.ref_name }}
             COMMIT=${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          # Kept in the registry: GitHub's own cache isn't shared between tags, so every release started cold
+          cache-from: type=registry,ref=${{ env.CACHE_REF }}
+          cache-to: type=registry,ref=${{ env.CACHE_REF }},mode=max

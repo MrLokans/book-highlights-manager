@@ -3,11 +3,6 @@
 # Use the official Golang image as the builder
 FROM --platform=$BUILDPLATFORM golang:1.27 AS builder
 
-ARG TARGETOS
-ARG TARGETARCH
-ARG VERSION=dev
-ARG COMMIT=unknown
-
 # Install cross-compilation toolchains for CGO
 # Only install what's needed based on build platform
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -26,20 +21,25 @@ COPY go.mod go.sum ./
 # Download all dependencies. Dependencies will be cached if unchanged
 RUN go mod download
 
+# Build for the target platform, with CGO for sqlite3
+ARG TARGETOS
+ARG TARGETARCH
+RUN case "${TARGETARCH}" in amd64) CC=x86_64-linux-gnu-gcc ;; *) CC=aarch64-linux-gnu-gcc ;; esac; \
+    go env -w CGO_ENABLED=1 GOOS=${TARGETOS} GOARCH=${TARGETARCH} CC=${CC}
+
+# Compile SQLite's C code and the big dependencies in their own layer: they take most of the
+# build time and only change with go.mod
+RUN go build github.com/mattn/go-sqlite3 gorm.io/driver/sqlite github.com/gin-gonic/gin
+
 # Copy the source code into the container
 # Demo assets in internal/demo/assets/ are embedded via go:embed
 COPY . .
 
-# Build with CGO enabled for sqlite3 support
-# Set the appropriate C compiler based on target architecture
-RUN set -ex; \
-    if [ "${TARGETARCH}" = "amd64" ]; then \
-        CC=x86_64-linux-gnu-gcc; \
-    else \
-        CC=aarch64-linux-gnu-gcc; \
-    fi; \
-    CGO_ENABLED=1 GOOS=${TARGETOS} GOARCH=${TARGETARCH} CC=${CC} \
-    go build \
+# Declared this late because they change every release and would invalidate the layers above
+ARG VERSION=dev
+ARG COMMIT=unknown
+
+RUN go build \
     -ldflags="-w -s -X main.Version=${VERSION} -X main.Commit=${COMMIT}" \
     -o /highlights-manager
 
