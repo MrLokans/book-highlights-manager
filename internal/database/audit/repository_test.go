@@ -11,24 +11,6 @@ import (
 	"github.com/mrlokans/assistant/internal/testutil"
 )
 
-func TestRepository_LogEvent(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	event := &entities.AuditEvent{
-		UserID:      1,
-		EventType:   entities.AuditEventImport,
-		Action:      "kindle_import",
-		Description: "Imported 10 books from Kindle",
-		Status:      entities.AuditStatusSuccess,
-	}
-
-	err := repo.LogEvent(event)
-	require.NoError(t, err)
-	assert.NotZero(t, event.ID)
-	assert.False(t, event.CreatedAt.IsZero())
-}
-
 func TestRepository_GetEvents(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

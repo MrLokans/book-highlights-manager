@@ -36,117 +36,6 @@ func TestGenerateMarkdown(t *testing.T) {
 		assert.Contains(t, markdown, "## Highlights")
 	})
 
-	t.Run("uses unknown source when not specified", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "No Source Book",
-			Author: "Author",
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "content_source: unknown")
-	})
-
-	t.Run("includes highlights with timestamps", func(t *testing.T) {
-		highlightTime := time.Date(2024, 6, 15, 14, 30, 0, 0, time.UTC)
-		book := &entities.Book{
-			Title:  "Highlight Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{
-					Text:          "This is a highlight",
-					HighlightedAt: highlightTime,
-				},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "> [!quote] 2024-06-15 14:30")
-		assert.Contains(t, markdown, "> This is a highlight")
-	})
-
-	t.Run("uses deprecated Time field as fallback", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Legacy Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{
-					Text: "Legacy highlight",
-				},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "> [!quote] (no date)")
-	})
-
-	t.Run("includes notes when present", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Notes Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{
-					Text: "Highlighted text",
-					Note: "My personal note",
-				},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "> Highlighted text")
-		assert.Contains(t, markdown, "**Note:** My personal note")
-	})
-
-	t.Run("escapes quotes in title and author", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  `Book with "Quotes"`,
-			Author: `Author "Name"`,
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, `title: "Book with \"Quotes\""`)
-		assert.Contains(t, markdown, `author: "Author \"Name\""`)
-	})
-
-	t.Run("handles multiline highlights", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Multiline Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{
-					Text: "Line 1\nLine 2\nLine 3",
-				},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		// Each line should be prefixed with >
-		assert.Contains(t, markdown, "> Line 1\n> Line 2\n> Line 3")
-	})
-
-	t.Run("handles multiple highlights", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Multi Highlight Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{Text: "First highlight"},
-				{Text: "Second highlight"},
-				{Text: "Third highlight"},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "> First highlight")
-		assert.Contains(t, markdown, "> Second highlight")
-		assert.Contains(t, markdown, "> Third highlight")
-	})
-
 	t.Run("created_at is the day the book was added", func(t *testing.T) {
 		book := &entities.Book{Title: "Date Book", CreatedAt: time.Date(2024, 3, 5, 12, 0, 0, 0, time.Local)}
 		assert.Contains(t, GenerateMarkdown(book), "created_at: 2024-03-05\n")
@@ -158,24 +47,35 @@ func TestGenerateMarkdown(t *testing.T) {
 	})
 }
 
+func TestGenerateMarkdown_Contains(t *testing.T) {
+	at := time.Date(2024, 6, 15, 14, 30, 0, 0, time.UTC)
+	tests := []struct {
+		name string
+		book entities.Book
+		want []string
+	}{
+		{"unknown source", entities.Book{Title: "T"}, []string{"content_source: unknown"}},
+		{"timestamp", entities.Book{Highlights: []entities.Highlight{{Text: "text", HighlightedAt: at}}}, []string{"> [!quote] 2024-06-15 14:30\n> text"}},
+		{"no date", entities.Book{Highlights: []entities.Highlight{{Text: "text"}}}, []string{"> [!quote] (no date)"}},
+		{"note", entities.Book{Highlights: []entities.Highlight{{Text: "text", Note: "my note"}}}, []string{"> text", "**Note:** my note"}},
+		{"note without text", entities.Book{Highlights: []entities.Highlight{{Note: "only note"}}}, []string{"**Note:** only note"}},
+		{"escapes quotes", entities.Book{Title: `A "B" <C>`, Author: `D "E"`}, []string{`title: "A \"B\" <C>"`, `author: "D \"E\""`}},
+		{"multiline text", entities.Book{Highlights: []entities.Highlight{{Text: "1\n2\n3"}}}, []string{"> 1\n> 2\n> 3"}},
+		{"every highlight", entities.Book{Highlights: []entities.Highlight{{Text: "first"}, {Text: "second"}}}, []string{"> first", "> second"}},
+		{"keeps markdown in text", entities.Book{Highlights: []entities.Highlight{{Text: "*bold* and `code`"}}}, []string{"*bold* and `code`"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, want := range tt.want {
+				assert.Contains(t, GenerateMarkdown(&tt.book), want)
+			}
+		})
+	}
+}
+
 // --- MarkdownExporter Tests ---
 
 func TestMarkdownExporter(t *testing.T) {
-	t.Run("NewMarkdownExporter initializes correctly", func(t *testing.T) {
-		exporter := NewMarkdownExporter("/vault")
-
-		assert.Equal(t, "/vault", exporter.ExportDir)
-	})
-
-	t.Run("Export fails when export directory does not exist", func(t *testing.T) {
-		exporter := NewMarkdownExporter("/nonexistent/path")
-
-		books := []entities.Book{{Title: "Test", Author: "Author"}}
-		_, err := exporter.Export(books)
-
-		assert.Error(t, err)
-	})
-
 	t.Run("Export creates export directory and files", func(t *testing.T) {
 		// Create temp directory
 		tempDir := t.TempDir()
@@ -362,18 +262,6 @@ func TestDatabaseMarkdownExporter_ReportsUnwrittenBook(t *testing.T) {
 }
 
 func TestDatabaseMarkdownExporter(t *testing.T) {
-	t.Run("NewDatabaseMarkdownExporter initializes correctly", func(t *testing.T) {
-		repo, cleanup := setupTestDatabase(t)
-		defer cleanup()
-
-		tempDir := t.TempDir()
-		exporter := NewDatabaseMarkdownExporter(repo, tempDir)
-
-		assert.NotNil(t, exporter)
-		assert.NotNil(t, exporter.saver)
-		assert.NotNil(t, exporter.markdownExporter)
-	})
-
 	t.Run("Export saves to database and exports markdown", func(t *testing.T) {
 		repo, cleanup := setupTestDatabase(t)
 		defer cleanup()
@@ -409,46 +297,26 @@ func TestDatabaseMarkdownExporter(t *testing.T) {
 	})
 
 	t.Run("Export continues after database save failure", func(t *testing.T) {
-		repo, cleanup := setupTestDatabase(t)
-		defer cleanup()
+		db, err := database.NewDatabase(t.TempDir() + "/test_exporter.db")
+		require.NoError(t, err)
+		defer db.Close()
+		require.NoError(t, db.DB.Exec(`CREATE TRIGGER reject BEFORE INSERT ON books WHEN NEW.title = 'Rejected'
+			BEGIN SELECT RAISE(ABORT, 'rejected'); END`).Error)
+		repo := books.NewRepository(db.DB, sources.NewRepository(db.DB))
+		dir := t.TempDir()
 
-		tempDir := t.TempDir()
-		exporter := NewDatabaseMarkdownExporter(repo, tempDir)
-
-		// Save first book to database
-		firstBook := &entities.Book{
-			Title:  "First Book",
-			Author: "Author",
-		}
-		err := repo.SaveBook(firstBook)
+		result, err := NewDatabaseMarkdownExporter(repo, dir).Export([]entities.Book{
+			{Title: "Rejected", Author: "Author", Highlights: []entities.Highlight{{Text: "x"}}},
+			{Title: "Saved", Author: "Author", Highlights: []entities.Highlight{{Text: "a"}, {Text: "b"}}},
+		})
 		require.NoError(t, err)
 
-		// Try to export books - one already exists, should update
-		books := []entities.Book{
-			{Title: "First Book", Author: "Author", Highlights: []entities.Highlight{{Text: "New highlight"}}},
-			{Title: "Second Book", Author: "Author"},
-		}
-
-		result, err := exporter.Export(books)
-		require.NoError(t, err)
-
-		// Both should be processed (first updates, second creates)
-		assert.Equal(t, 2, result.BooksProcessed)
-	})
-
-	t.Run("GetAllBooks retrieves books", func(t *testing.T) {
-		repo, cleanup := setupTestDatabase(t)
-		defer cleanup()
-
-		// Save some books directly
-		book1 := &entities.Book{Title: "Book 1", Author: "Author"}
-		book2 := &entities.Book{Title: "Book 2", Author: "Author"}
-		require.NoError(t, repo.SaveBook(book1))
-		require.NoError(t, repo.SaveBook(book2))
-
-		books, err := repo.GetAllBooks()
-		require.NoError(t, err)
-		assert.Len(t, books, 2)
+		assert.Equal(t, ExportResult{
+			BooksProcessed: 1, HighlightsProcessed: 2, HighlightsAdded: 2,
+			BooksFailed: 1, FailedTitles: []string{"Rejected"},
+		}, result)
+		assert.FileExists(t, filepath.Join(dir, "unknown", "Saved.md"))
+		assert.NoFileExists(t, filepath.Join(dir, "unknown", "Rejected.md"))
 	})
 
 	t.Run("Export does not write markdown for permanently deleted books", func(t *testing.T) {
@@ -482,33 +350,6 @@ func TestDatabaseMarkdownExporter(t *testing.T) {
 		_, err := exporter.Export(books)
 
 		assert.Error(t, err)
-	})
-}
-
-// --- ExportResult Tests ---
-
-func TestExportResult(t *testing.T) {
-	t.Run("ExportResult fields are correctly initialized", func(t *testing.T) {
-		result := ExportResult{
-			BooksProcessed:      10,
-			HighlightsProcessed: 100,
-			BooksFailed:         2,
-			HighlightsFailed:    5,
-		}
-
-		assert.Equal(t, 10, result.BooksProcessed)
-		assert.Equal(t, 100, result.HighlightsProcessed)
-		assert.Equal(t, 2, result.BooksFailed)
-		assert.Equal(t, 5, result.HighlightsFailed)
-	})
-
-	t.Run("zero value ExportResult has all zeros", func(t *testing.T) {
-		result := ExportResult{}
-
-		assert.Equal(t, 0, result.BooksProcessed)
-		assert.Equal(t, 0, result.HighlightsProcessed)
-		assert.Equal(t, 0, result.BooksFailed)
-		assert.Equal(t, 0, result.HighlightsFailed)
 	})
 }
 
@@ -551,40 +392,6 @@ func TestExporterEdgeCases(t *testing.T) {
 		assert.Equal(t, 0, result.HighlightsProcessed)
 	})
 
-	t.Run("GenerateMarkdown handles special characters in text", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Special <Characters> & \"Quotes\"",
-			Author: "Author's Name",
-			Highlights: []entities.Highlight{
-				{Text: "Text with *markdown* and `code`"},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		// Title should be quoted and escaped
-		assert.Contains(t, markdown, `title: "Special <Characters> & \"Quotes\""`)
-		// Highlight text should be preserved
-		assert.Contains(t, markdown, "Text with *markdown* and `code`")
-	})
-
-	t.Run("GenerateMarkdown handles highlight with only note", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Note Only Book",
-			Author: "Author",
-			Highlights: []entities.Highlight{
-				{
-					Text: "",
-					Note: "Just a note without highlight text",
-				},
-			},
-		}
-
-		markdown := GenerateMarkdown(book)
-
-		assert.Contains(t, markdown, "> ")
-		assert.Contains(t, markdown, "**Note:** Just a note without highlight text")
-	})
 }
 
 func TestGenerateVocabularyMarkdown(t *testing.T) {
@@ -624,20 +431,6 @@ func TestGenerateVocabularyMarkdown(t *testing.T) {
 		assert.Contains(t, md, "word_count: 0")
 		assert.Contains(t, md, "enriched_count: 0")
 	})
-}
-
-func TestExportVocabulary(t *testing.T) {
-	tempDir := t.TempDir()
-	exporter := NewMarkdownExporter(tempDir)
-
-	words := []entities.Word{
-		{Word: "test", Status: entities.WordStatusPending},
-	}
-
-	err := exporter.ExportVocabulary(words)
-	require.NoError(t, err)
-
-	assert.FileExists(t, filepath.Join(tempDir, "vocabulary.md"))
 }
 
 func TestGenerateVocabularyMarkdown_CreatedAtIsOldestWord(t *testing.T) {

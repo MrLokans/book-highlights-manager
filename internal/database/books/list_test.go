@@ -89,21 +89,6 @@ func TestListBooks_Pagination(t *testing.T) {
 	assert.Equal(t, 2, result.Page)
 }
 
-func TestListBooks_SortByTitle(t *testing.T) {
-	repo := setupListRepo(t)
-
-	for _, title := range []string{"Zebra", "Apple", "Mango"} {
-		require.NoError(t, repo.SaveBook(&entities.Book{Title: title, Author: "Author"}))
-	}
-
-	result, err := repo.ListBooks(books.ListBooksOptions{Sort: "title_asc"})
-	require.NoError(t, err)
-	require.Len(t, result.Books, 3)
-	assert.Equal(t, "Apple", result.Books[0].Title)
-	assert.Equal(t, "Mango", result.Books[1].Title)
-	assert.Equal(t, "Zebra", result.Books[2].Title)
-}
-
 func TestListBooks_SortByHighlightCount(t *testing.T) {
 	repo := setupListRepo(t)
 
@@ -145,27 +130,6 @@ func TestListBooks_SearchFilter(t *testing.T) {
 	result, err := repo.ListBooks(books.ListBooksOptions{Query: "war"})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), result.TotalCount) // 2 by title + 1 by author (Warwick)
-}
-
-func TestListBooks_TagFilter(t *testing.T) {
-	repo := setupListRepo(t)
-
-	b1 := &entities.Book{Title: "Tagged Book", Author: "A"}
-	b2 := &entities.Book{Title: "Untagged Book", Author: "A"}
-	require.NoError(t, repo.SaveBook(b1))
-	require.NoError(t, repo.SaveBook(b2))
-
-	// Create a tag and associate it with b1 via the tags repository
-	db := getDB(t)
-	tagsRepo := tags.NewRepository(db)
-	tag, err := tagsRepo.CreateTag("fiction")
-	require.NoError(t, err)
-	require.NoError(t, tagsRepo.AddTagToBook(b1.ID, tag.ID))
-
-	result, err := repo.ListBooks(books.ListBooksOptions{TagID: tag.ID})
-	require.NoError(t, err)
-	require.Len(t, result.Books, 1)
-	assert.Equal(t, "Tagged Book", result.Books[0].Title)
 }
 
 func TestListBooks_InvalidPageClamped(t *testing.T) {

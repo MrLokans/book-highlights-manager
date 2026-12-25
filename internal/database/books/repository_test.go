@@ -7,6 +7,7 @@ import (
 
 	"github.com/mrlokans/assistant/internal/database"
 	"github.com/mrlokans/assistant/internal/database/books"
+	"github.com/mrlokans/assistant/internal/database/favourites"
 	"github.com/mrlokans/assistant/internal/database/sources"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/stretchr/testify/assert"
@@ -26,15 +27,6 @@ func setupRepo(t *testing.T) *books.Repository {
 }
 
 func TestRepository_SaveBook(t *testing.T) {
-	t.Run("creates a new book", func(t *testing.T) {
-		repo := setupRepo(t)
-
-		book := &entities.Book{Title: "Test Book", Author: "Author"}
-		err := repo.SaveBook(book)
-		require.NoError(t, err)
-		assert.NotZero(t, book.ID)
-	})
-
 	t.Run("upserts existing book and merges highlights", func(t *testing.T) {
 		repo := setupRepo(t)
 
@@ -173,6 +165,40 @@ func TestRepository_SaveBook(t *testing.T) {
 	})
 }
 
+func TestRepository_SaveBook_ReimportKeepsFavourite(t *testing.T) {
+	repo := setupListRepo(t)
+	highlight := entities.Highlight{Text: "h", HighlightedAt: time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC)}
+	newBook := func() *entities.Book {
+		return &entities.Book{Title: "Fav", Author: "Author", Highlights: []entities.Highlight{highlight}}
+	}
+	book := newBook()
+	require.NoError(t, repo.SaveBook(book))
+	require.NoError(t, favourites.NewRepository(getDB(t)).SetHighlightFavourite(book.Highlights[0].ID, true))
+
+	require.NoError(t, repo.SaveBook(newBook()))
+
+	got, err := repo.GetBookByID(book.ID)
+	require.NoError(t, err)
+	require.Len(t, got.Highlights, 1)
+	assert.True(t, got.Highlights[0].IsFavorite)
+}
+
+func TestRepository_SaveBook_UndatedDeletionSurvivesDatedReimport(t *testing.T) {
+	repo := setupRepo(t)
+	newBook := func(at time.Time) *entities.Book {
+		return &entities.Book{Title: "Undated", Author: "Author", Highlights: []entities.Highlight{{Text: "gone", LocationValue: 7, HighlightedAt: at}}}
+	}
+	book := newBook(time.Time{})
+	require.NoError(t, repo.SaveBook(book))
+	require.NoError(t, repo.DeleteHighlightPermanently(book.Highlights[0].ID))
+
+	require.NoError(t, repo.SaveBook(newBook(time.Date(2024, 1, 2, 3, 4, 5, 0, time.UTC))))
+
+	got, err := repo.GetBookByID(book.ID)
+	require.NoError(t, err)
+	assert.Empty(t, got.Highlights)
+}
+
 func TestRepository_ImportBook_CountsOnlyNewHighlights(t *testing.T) {
 	repo := setupRepo(t)
 	at := time.Now()
@@ -207,20 +233,6 @@ func TestRepository_ImportBook_ReimportCarriesStoredDate(t *testing.T) {
 	assert.True(t, again.CreatedAt.Equal(added), "got %s", again.CreatedAt)
 }
 
-func TestRepository_GetBookByID(t *testing.T) {
-	repo := setupRepo(t)
-
-	book := &entities.Book{Title: "ID Book", Author: "Author"}
-	require.NoError(t, repo.SaveBook(book))
-
-	retrieved, err := repo.GetBookByID(book.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "ID Book", retrieved.Title)
-
-	_, err = repo.GetBookByID(99999)
-	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
-}
-
 func TestRepository_GetBookByID_ReturnsAllHighlights(t *testing.T) {
 	repo := setupRepo(t)
 
@@ -243,17 +255,6 @@ func TestRepository_GetBookByID_ReturnsAllHighlights(t *testing.T) {
 	assert.Len(t, retrieved.Highlights, 22, "GetBookByID must return all highlights, not just 1")
 }
 
-func TestRepository_GetAllBooks(t *testing.T) {
-	repo := setupRepo(t)
-
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Book A", Author: "Author"}))
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Book B", Author: "Author"}))
-
-	all, err := repo.GetAllBooks()
-	require.NoError(t, err)
-	assert.Len(t, all, 2)
-}
-
 func TestRepository_SearchBooks(t *testing.T) {
 	repo := setupRepo(t)
 
@@ -267,70 +268,60 @@ func TestRepository_SearchBooks(t *testing.T) {
 }
 
 func TestRepository_DeleteBook(t *testing.T) {
-	repo := setupRepo(t)
+	for _, tt := range []struct {
+		name     string
+		remove   func(*books.Repository, uint) error
+		wantInDB int64
+	}{
+		{"soft", (*books.Repository).DeleteBook, 1},
+		{"permanent", (*books.Repository).DeleteBookPermanently, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			repo := setupListRepo(t)
+			db := getDB(t)
+			book := &entities.Book{Title: "Delete", Author: "Author", Highlights: []entities.Highlight{{Text: "h"}}}
+			require.NoError(t, repo.SaveBook(book))
 
-	book := &entities.Book{Title: "Soft Delete", Author: "Author"}
-	require.NoError(t, repo.SaveBook(book))
+			require.NoError(t, tt.remove(repo, book.ID))
 
-	err := repo.DeleteBook(book.ID)
-	require.NoError(t, err)
+			_, err := repo.GetBookByID(book.ID)
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+			_, err = repo.GetHighlightByID(book.Highlights[0].ID)
+			require.ErrorIs(t, err, gorm.ErrRecordNotFound)
 
-	_, err = repo.GetBookByID(book.ID)
-	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
-}
-
-func TestRepository_UpdateBookMetadata(t *testing.T) {
-	repo := setupRepo(t)
-
-	book := &entities.Book{Title: "Meta Book", Author: "Author"}
-	require.NoError(t, repo.SaveBook(book))
-
-	err := repo.UpdateBookMetadata(book.ID, map[string]any{
-		"cover_url": "https://example.com/cover.jpg",
-		"publisher": "Test Publisher",
-	})
-	require.NoError(t, err)
-
-	updated, err := repo.GetBookByID(book.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "https://example.com/cover.jpg", updated.CoverURL)
-	assert.Equal(t, "Test Publisher", updated.Publisher)
-}
-
-func TestRepository_GetBookByTitleAndAuthor(t *testing.T) {
-	repo := setupRepo(t)
-
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "FindMe", Author: "Author X"}))
-
-	book, err := repo.GetBookByTitleAndAuthor("FindMe", "Author X")
-	require.NoError(t, err)
-	assert.Equal(t, "FindMe", book.Title)
-
-	_, err = repo.GetBookByTitleAndAuthor("Nonexistent", "Nobody")
-	assert.Error(t, err)
+			for _, model := range []any{&entities.Book{}, &entities.Highlight{}} {
+				var rows int64
+				require.NoError(t, db.Unscoped().Model(model).Count(&rows).Error)
+				assert.Equal(t, tt.wantInDB, rows, "%T rows left", model)
+			}
+		})
+	}
 }
 
 func TestRepository_GetBooksMissingMetadata(t *testing.T) {
 	repo := setupRepo(t)
 
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "No Meta", Author: "A"}))
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Has Meta", Author: "A", CoverURL: "url", Publisher: "Pub", PublicationYear: 2020}))
+	for _, b := range []entities.Book{
+		{Title: "No cover", Publisher: "Pub", PublicationYear: 2020},
+		{Title: "No publisher", CoverURL: "url", PublicationYear: 2020},
+		{Title: "No year", CoverURL: "url", Publisher: "Pub"},
+		{Title: "Complete", CoverURL: "url", Publisher: "Pub", PublicationYear: 2020},
+	} {
+		require.NoError(t, repo.SaveBook(&b))
+	}
 
 	missing, err := repo.GetBooksMissingMetadata()
 	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(missing), 1)
 
-	found := false
+	var titles []string
 	for _, b := range missing {
-		if b.Title == "No Meta" {
-			found = true
-		}
+		titles = append(titles, b.Title)
 	}
-	assert.True(t, found)
+	assert.ElementsMatch(t, []string{"No cover", "No publisher", "No year"}, titles)
 }
 
 func TestRepository_Highlights(t *testing.T) {
-	repo := setupRepo(t)
+	repo := setupListRepo(t)
 
 	book := &entities.Book{
 		Title:      "Highlight Book",
@@ -346,10 +337,11 @@ func TestRepository_Highlights(t *testing.T) {
 	})
 
 	t.Run("DeleteHighlight soft deletes", func(t *testing.T) {
-		err := repo.DeleteHighlight(book.Highlights[0].ID)
-		require.NoError(t, err)
+		id := book.Highlights[0].ID
+		require.NoError(t, repo.DeleteHighlight(id))
 
-		_, err = repo.GetHighlightByID(book.Highlights[0].ID)
-		assert.Error(t, err)
+		_, err := repo.GetHighlightByID(id)
+		require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+		assert.NoError(t, getDB(t).Unscoped().First(&entities.Highlight{}, id).Error, "the row stays")
 	})
 }

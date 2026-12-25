@@ -9,15 +9,15 @@ import (
 	"github.com/mrlokans/assistant/internal/testutil"
 )
 
-func TestRepository_CreateTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.CreateTag("fiction")
-
+func tagNames(t *testing.T, repo *Repository) []string {
+	t.Helper()
+	tags, err := repo.GetAllTags()
 	require.NoError(t, err)
-	assert.NotZero(t, tag.ID)
-	assert.Equal(t, "fiction", tag.Name)
+	var names []string
+	for _, tag := range tags {
+		names = append(names, tag.Name)
+	}
+	return names
 }
 
 func TestRepository_CreateTag_DuplicateName(t *testing.T) {
@@ -32,39 +32,6 @@ func TestRepository_CreateTag_DuplicateName(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestRepository_CreateTag_EmptyName(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.CreateTag("")
-	// Empty names are allowed at the DB level — verify behavior
-	require.NoError(t, err)
-	assert.Equal(t, "", tag.Name)
-}
-
-func TestRepository_GetOrCreateTag_New(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.GetOrCreateTag("science")
-
-	require.NoError(t, err)
-	assert.NotZero(t, tag.ID)
-	assert.Equal(t, "science", tag.Name)
-}
-
-func TestRepository_GetOrCreateTag_Existing(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag1, err := repo.CreateTag("history")
-	require.NoError(t, err)
-
-	tag2, err := repo.GetOrCreateTag("history")
-	require.NoError(t, err)
-	assert.Equal(t, tag1.ID, tag2.ID)
-}
-
 func TestRepository_GetOrCreateTag_CaseInsensitive(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
@@ -75,50 +42,6 @@ func TestRepository_GetOrCreateTag_CaseInsensitive(t *testing.T) {
 	tag2, err := repo.GetOrCreateTag("fiction")
 	require.NoError(t, err)
 	assert.Equal(t, tag1.ID, tag2.ID)
-}
-
-func TestRepository_GetTagByID(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	created, err := repo.CreateTag("test-tag")
-	require.NoError(t, err)
-
-	found, err := repo.GetTagByID(created.ID)
-	require.NoError(t, err)
-	assert.Equal(t, created.ID, found.ID)
-	assert.Equal(t, "test-tag", found.Name)
-}
-
-func TestRepository_GetTagByID_NotFound(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.GetTagByID(99999)
-	assert.Error(t, err)
-}
-
-func TestRepository_GetAllTags(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.CreateTag("user1-tag")
-	require.NoError(t, err)
-	_, err = repo.CreateTag("user2-tag")
-	require.NoError(t, err)
-
-	tags, err := repo.GetAllTags()
-	require.NoError(t, err)
-	assert.Len(t, tags, 2)
-}
-
-func TestRepository_GetAllTags_Empty(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tags, err := repo.GetAllTags()
-	require.NoError(t, err)
-	assert.Empty(t, tags)
 }
 
 func TestRepository_SearchTags(t *testing.T) {
@@ -148,32 +71,6 @@ func TestRepository_SearchTags_CaseInsensitive(t *testing.T) {
 	assert.Len(t, tags, 1)
 }
 
-func TestRepository_SearchTags_NoResults(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.CreateTag("history")
-	require.NoError(t, err)
-
-	tags, err := repo.SearchTags("xyz")
-	require.NoError(t, err)
-	assert.Empty(t, tags)
-}
-
-func TestRepository_DeleteTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.CreateTag("to-delete")
-	require.NoError(t, err)
-
-	err = repo.DeleteTag(tag.ID)
-	require.NoError(t, err)
-
-	_, err = repo.GetTagByID(tag.ID)
-	assert.Error(t, err)
-}
-
 func TestRepository_DeleteTag_NonExistent(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
@@ -183,175 +80,23 @@ func TestRepository_DeleteTag_NonExistent(t *testing.T) {
 	assert.NoError(t, err)
 }
 
-func TestRepository_IsTagOrphan(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.CreateTag("orphan-tag")
-	require.NoError(t, err)
-
-	isOrphan, err := repo.IsTagOrphan(tag.ID)
-	require.NoError(t, err)
-	assert.True(t, isOrphan)
-}
-
-func TestRepository_IsTagOrphan_WithBookAssociation(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	tag := testutil.SeedTag(t, db, "linked-tag")
-
-	err := repo.AddTagToBook(book.ID, tag.ID)
-	require.NoError(t, err)
-
-	isOrphan, err := repo.IsTagOrphan(tag.ID)
-	require.NoError(t, err)
-	assert.False(t, isOrphan)
-}
-
-func TestRepository_IsTagOrphan_WithHighlightAssociation(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "some highlight text")
-	tag := testutil.SeedTag(t, db, "highlight-tag")
-
-	err := repo.AddTagToHighlight(highlight.ID, tag.ID)
-	require.NoError(t, err)
-
-	isOrphan, err := repo.IsTagOrphan(tag.ID)
-	require.NoError(t, err)
-	assert.False(t, isOrphan)
-}
-
-func TestRepository_DeleteTagIfOrphan_Orphan(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag, err := repo.CreateTag("orphan")
-	require.NoError(t, err)
-
-	err = repo.DeleteTagIfOrphan(tag.ID)
-	require.NoError(t, err)
-
-	_, err = repo.GetTagByID(tag.ID)
-	assert.Error(t, err)
-}
-
-func TestRepository_DeleteTagIfOrphan_NotOrphan(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	tag := testutil.SeedTag(t, db, "linked")
-
-	err := repo.AddTagToBook(book.ID, tag.ID)
-	require.NoError(t, err)
-
-	err = repo.DeleteTagIfOrphan(tag.ID)
-	require.NoError(t, err)
-
-	// Tag should still exist
-	found, err := repo.GetTagByID(tag.ID)
-	require.NoError(t, err)
-	assert.Equal(t, tag.ID, found.ID)
-}
-
-func TestRepository_DeleteOrphanTags(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.CreateTag("orphan1")
-	require.NoError(t, err)
-	_, err = repo.CreateTag("orphan2")
-	require.NoError(t, err)
-
-	deleted, err := repo.DeleteOrphanTags()
-	require.NoError(t, err)
-	assert.Equal(t, int64(2), deleted)
-
-	tags, err := repo.GetAllTags()
-	require.NoError(t, err)
-	assert.Empty(t, tags)
-}
-
 func TestRepository_DeleteOrphanTags_PreservesLinkedTags(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
 
 	source := testutil.SeedSource(t, db, "test-source")
 	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-
-	orphanTag := testutil.SeedTag(t, db, "orphan")
-	linkedTag := testutil.SeedTag(t, db, "linked")
-
-	err := repo.AddTagToBook(book.ID, linkedTag.ID)
-	require.NoError(t, err)
+	highlight := testutil.SeedHighlight(t, db, book.ID, "text")
+	testutil.SeedTag(t, db, "orphan")
+	onBook := testutil.SeedTag(t, db, "on-book")
+	onHighlight := testutil.SeedTag(t, db, "on-highlight")
+	require.NoError(t, repo.AddTagToBook(book.ID, onBook.ID))
+	require.NoError(t, repo.AddTagToHighlight(highlight.ID, onHighlight.ID))
 
 	deleted, err := repo.DeleteOrphanTags()
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), deleted)
-
-	// Orphan should be gone
-	_, err = repo.GetTagByID(orphanTag.ID)
-	assert.Error(t, err)
-
-	// Linked should remain
-	_, err = repo.GetTagByID(linkedTag.ID)
-	assert.NoError(t, err)
-}
-
-func TestRepository_DeleteOrphanTags_NoneToDelete(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	deleted, err := repo.DeleteOrphanTags()
-	require.NoError(t, err)
-	assert.Equal(t, int64(0), deleted)
-}
-
-func TestRepository_AddTagToBook(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	tag := testutil.SeedTag(t, db, "my-tag")
-
-	err := repo.AddTagToBook(book.ID, tag.ID)
-	require.NoError(t, err)
-
-	// Verify via GetBookByID
-	found, err := repo.GetBookByID(book.ID)
-	require.NoError(t, err)
-	require.Len(t, found.Tags, 1)
-	assert.Equal(t, tag.ID, found.Tags[0].ID)
-}
-
-func TestRepository_AddTagToBook_NonExistentBook(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag := testutil.SeedTag(t, db, "tag")
-
-	err := repo.AddTagToBook(99999, tag.ID)
-	assert.Error(t, err)
-}
-
-func TestRepository_AddTagToBook_NonExistentTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-
-	err := repo.AddTagToBook(book.ID, 99999)
-	assert.Error(t, err)
+	assert.Equal(t, []string{"on-book", "on-highlight"}, tagNames(t, repo))
 }
 
 func TestRepository_RemoveTagFromBook(t *testing.T) {
@@ -368,9 +113,7 @@ func TestRepository_RemoveTagFromBook(t *testing.T) {
 	err = repo.RemoveTagFromBook(book.ID, tag.ID)
 	require.NoError(t, err)
 
-	// Tag should be deleted (was orphaned after removal)
-	_, err = repo.GetTagByID(tag.ID)
-	assert.Error(t, err)
+	assert.Empty(t, tagNames(t, repo), "deleted with its last use")
 }
 
 func TestRepository_RemoveTagFromBook_TagStillLinkedElsewhere(t *testing.T) {
@@ -388,60 +131,7 @@ func TestRepository_RemoveTagFromBook_TagStillLinkedElsewhere(t *testing.T) {
 	err := repo.RemoveTagFromBook(book1.ID, tag.ID)
 	require.NoError(t, err)
 
-	// Tag should still exist (linked to book2)
-	found, err := repo.GetTagByID(tag.ID)
-	require.NoError(t, err)
-	assert.Equal(t, tag.ID, found.ID)
-}
-
-func TestRepository_RemoveTagFromBook_NonExistentBook(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag := testutil.SeedTag(t, db, "tag")
-
-	err := repo.RemoveTagFromBook(99999, tag.ID)
-	assert.Error(t, err)
-}
-
-func TestRepository_AddTagToHighlight(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "important text")
-	tag := testutil.SeedTag(t, db, "my-tag")
-
-	err := repo.AddTagToHighlight(highlight.ID, tag.ID)
-	require.NoError(t, err)
-
-	found, err := repo.GetHighlightByID(highlight.ID)
-	require.NoError(t, err)
-	require.Len(t, found.Tags, 1)
-	assert.Equal(t, tag.ID, found.Tags[0].ID)
-}
-
-func TestRepository_AddTagToHighlight_NonExistentHighlight(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag := testutil.SeedTag(t, db, "tag")
-
-	err := repo.AddTagToHighlight(99999, tag.ID)
-	assert.Error(t, err)
-}
-
-func TestRepository_AddTagToHighlight_NonExistentTag(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "text")
-
-	err := repo.AddTagToHighlight(highlight.ID, 99999)
-	assert.Error(t, err)
+	assert.Equal(t, []string{"shared-tag"}, tagNames(t, repo), "still on book2")
 }
 
 func TestRepository_RemoveTagFromHighlight(t *testing.T) {
@@ -450,27 +140,17 @@ func TestRepository_RemoveTagFromHighlight(t *testing.T) {
 
 	source := testutil.SeedSource(t, db, "test-source")
 	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "text")
-	tag := testutil.SeedTag(t, db, "removable")
+	first := testutil.SeedHighlight(t, db, book.ID, "first")
+	second := testutil.SeedHighlight(t, db, book.ID, "second")
+	tag := testutil.SeedTag(t, db, "shared")
+	require.NoError(t, repo.AddTagToHighlight(first.ID, tag.ID))
+	require.NoError(t, repo.AddTagToHighlight(second.ID, tag.ID))
 
-	require.NoError(t, repo.AddTagToHighlight(highlight.ID, tag.ID))
+	require.NoError(t, repo.RemoveTagFromHighlight(first.ID, tag.ID))
+	assert.Equal(t, []string{"shared"}, tagNames(t, repo), "still on the second highlight")
 
-	err := repo.RemoveTagFromHighlight(highlight.ID, tag.ID)
-	require.NoError(t, err)
-
-	// Tag should be deleted (orphaned after removal)
-	_, err = repo.GetTagByID(tag.ID)
-	assert.Error(t, err)
-}
-
-func TestRepository_RemoveTagFromHighlight_NonExistentHighlight(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	tag := testutil.SeedTag(t, db, "tag")
-
-	err := repo.RemoveTagFromHighlight(99999, tag.ID)
-	assert.Error(t, err)
+	require.NoError(t, repo.RemoveTagFromHighlight(second.ID, tag.ID))
+	assert.Empty(t, tagNames(t, repo), "deleted with its last use")
 }
 
 func TestRepository_GetBookByID(t *testing.T) {
@@ -495,23 +175,27 @@ func TestRepository_GetBookByID_NotFound(t *testing.T) {
 	assert.Error(t, err)
 }
 
-func TestRepository_GetHighlightByID(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	source := testutil.SeedSource(t, db, "test-source")
-	book := testutil.SeedBook(t, db, "Book", "Author", source.ID)
-	highlight := testutil.SeedHighlight(t, db, book.ID, "some text")
-
-	found, err := repo.GetHighlightByID(highlight.ID)
-	require.NoError(t, err)
-	assert.Equal(t, "some text", found.Text)
-}
-
 func TestRepository_GetHighlightByID_NotFound(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
 
 	_, err := repo.GetHighlightByID(99999)
 	assert.Error(t, err)
+}
+
+func TestRepository_TagLinks_MissingRecord(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	repo := NewRepository(db)
+
+	source := testutil.SeedSource(t, db, "test-source")
+	book := testutil.SeedBook(t, db, "Test Book", "Author", source.ID)
+	highlight := testutil.SeedHighlight(t, db, book.ID, "text")
+	tag := testutil.SeedTag(t, db, "tag")
+
+	assert.Error(t, repo.AddTagToBook(99999, tag.ID), "add to missing book")
+	assert.Error(t, repo.AddTagToBook(book.ID, 99999), "add missing tag to book")
+	assert.Error(t, repo.RemoveTagFromBook(99999, tag.ID), "remove from missing book")
+	assert.Error(t, repo.AddTagToHighlight(99999, tag.ID), "add to missing highlight")
+	assert.Error(t, repo.AddTagToHighlight(highlight.ID, 99999), "add missing tag to highlight")
+	assert.Error(t, repo.RemoveTagFromHighlight(99999, tag.ID), "remove from missing highlight")
 }

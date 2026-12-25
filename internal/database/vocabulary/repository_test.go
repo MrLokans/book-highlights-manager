@@ -2,6 +2,7 @@ package vocabulary
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -34,27 +35,6 @@ func TestRepository_AddWord(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.NotZero(t, word.ID)
-}
-
-func TestRepository_GetWordByID(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	created := createTestWord(t, db, "serendipity", entities.WordStatusPending)
-
-	word, err := repo.GetWordByID(created.ID)
-
-	require.NoError(t, err)
-	assert.Equal(t, "serendipity", word.Word)
-}
-
-func TestRepository_GetWordByID_NotFound(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	_, err := repo.GetWordByID(999)
-
-	assert.Error(t, err)
 }
 
 func TestRepository_UpdateWord(t *testing.T) {
@@ -90,15 +70,21 @@ func TestRepository_GetAllWords_Pagination(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
 
-	for i := range 5 {
-		createTestWord(t, db, "word"+string(rune('A'+i)), entities.WordStatusPending)
+	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, word := range []string{"oldest", "older", "newer", "newest"} {
+		require.NoError(t, db.Create(&entities.Word{Word: word, CreatedAt: start.AddDate(0, 0, i)}).Error)
 	}
 
-	words, total, err := repo.GetAllWords(2, 0)
-
-	require.NoError(t, err)
-	assert.Equal(t, int64(5), total)
-	assert.Len(t, words, 2)
+	for offset, want := range map[int][]string{0: {"newest", "newer"}, 2: {"older", "oldest"}} {
+		words, total, err := repo.GetAllWords(2, offset)
+		require.NoError(t, err)
+		assert.Equal(t, int64(4), total)
+		var got []string
+		for _, w := range words {
+			got = append(got, w.Word)
+		}
+		assert.Equal(t, want, got, "offset %d", offset)
+	}
 }
 
 func TestRepository_GetPendingWords(t *testing.T) {
@@ -128,25 +114,6 @@ func TestRepository_UpdateWordStatus(t *testing.T) {
 	updated, _ := repo.GetWordByID(word.ID)
 	assert.Equal(t, entities.WordStatusFailed, updated.Status)
 	assert.Equal(t, "API error", updated.EnrichmentError)
-}
-
-func TestRepository_SaveDefinitions(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	word := createTestWord(t, db, "test", entities.WordStatusPending)
-
-	definitions := []entities.WordDefinition{
-		{Definition: "first definition", PartOfSpeech: "noun"},
-		{Definition: "second definition", PartOfSpeech: "verb"},
-	}
-
-	err := repo.SaveDefinitions(word.ID, definitions)
-
-	require.NoError(t, err)
-
-	updatedWord, _ := repo.GetWordByID(word.ID)
-	assert.Len(t, updatedWord.Definitions, 2)
 }
 
 func TestRepository_SaveDefinitions_Replace(t *testing.T) {

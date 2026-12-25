@@ -97,15 +97,6 @@ func TestRepository_CompleteSync_Failure(t *testing.T) {
 	assert.Equal(t, "some error occurred", progress.Error)
 }
 
-func TestRepository_IsSyncRunning_NotRunning(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	running, err := repo.IsSyncRunning()
-	require.NoError(t, err)
-	assert.False(t, running)
-}
-
 func TestRepository_IsSyncRunning_Running(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

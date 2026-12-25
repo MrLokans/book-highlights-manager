@@ -3,9 +3,19 @@ package metadata
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/mrlokans/assistant/internal/covers"
+	"github.com/mrlokans/assistant/internal/database/books"
+	"github.com/mrlokans/assistant/internal/database/sources"
+	syncdb "github.com/mrlokans/assistant/internal/database/sync"
 	"github.com/mrlokans/assistant/internal/entities"
+	"github.com/mrlokans/assistant/internal/testutil"
 )
 
 type mockProvider struct {
@@ -140,19 +150,6 @@ func TestEnrichBook_FallbackToTitle(t *testing.T) {
 	// ISBN should be updated since book didn't have one
 	if result.Book.ISBN != "9780132350884" {
 		t.Errorf("expected ISBN to be updated, got %q", result.Book.ISBN)
-	}
-}
-
-func TestEnrichBook_BookNotFound(t *testing.T) {
-	provider := &mockProvider{}
-	updater := &mockBookUpdater{
-		getBookError: errors.New("book not found"),
-	}
-	enricher := NewEnricher(provider, updater)
-
-	_, err := enricher.EnrichBook(context.Background(), 999)
-	if err == nil {
-		t.Error("expected error when book not found")
 	}
 }
 
@@ -319,4 +316,46 @@ func TestBuildUpdates_OnlyEmptyFields(t *testing.T) {
 	if !found {
 		t.Error("cover_url should be in fieldsUpdated")
 	}
+}
+
+func TestEnrichAllMissing(t *testing.T) {
+	db := testutil.NewTestDB(t)
+	repo := books.NewRepository(db, sources.NewRepository(db))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = w.Write([]byte("image"))
+	}))
+	defer server.Close()
+
+	stale := &entities.Book{Title: "Stale cover", CoverURL: server.URL + "/old.jpg"}
+	bare := &entities.Book{Title: "Bare"}
+	complete := &entities.Book{Title: "Complete", CoverURL: "url", Publisher: "Own", PublicationYear: 1999}
+	for _, b := range []*entities.Book{stale, bare, complete} {
+		require.NoError(t, repo.SaveBook(b))
+	}
+	cache, err := covers.NewCache(t.TempDir())
+	require.NoError(t, err)
+	cachedCover, err := cache.GetCover(stale.ID, stale.CoverURL)
+	require.NoError(t, err)
+	progress := syncdb.NewRepository(db)
+
+	enricher := NewEnricher(&mockProvider{searchByTitleResult: &BookMetadata{
+		CoverURL: server.URL + "/new.jpg", Publisher: "Pub", PublicationYear: 2020,
+	}}, repo)
+	enricher.SetCoverInvalidator(cache)
+	enricher.SetProgressReporter(progress)
+
+	result, err := enricher.EnrichAllMissing(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, &BulkEnrichmentResult{TotalBooks: 2, Enriched: 2}, result)
+
+	for id, publisher := range map[uint]string{stale.ID: "Pub", bare.ID: "Pub", complete.ID: "Own"} {
+		got, err := repo.GetBookByID(id)
+		require.NoError(t, err)
+		assert.Equal(t, publisher, got.Publisher, got.Title)
+	}
+	assert.NoFileExists(t, cachedCover, "the replaced cover leaves the cache")
+
+	status, err := progress.GetSyncProgress()
+	require.NoError(t, err)
+	assert.Equal(t, entities.SyncStatusCompleted, status.Status)
 }

@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"testing"
 )
 
@@ -35,36 +36,30 @@ func TestGetCover_EmptyURL(t *testing.T) {
 }
 
 func TestGetCover_FetchAndCache(t *testing.T) {
-	// Create a test server that serves an image
+	var requests atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("Content-Type", "image/jpeg")
+		requests.Add(1)
 		_, _ = w.Write([]byte("fake image data"))
 	}))
 	defer server.Close()
 
 	cache, _ := NewCache(t.TempDir())
 
-	// First request should fetch
-	path1, err := cache.GetCover(1, server.URL+"/cover.jpg")
-	if err != nil {
-		t.Fatalf("GetCover failed: %v", err)
+	for range 2 {
+		path, err := cache.GetCover(1, server.URL+"/cover.jpg")
+		if err != nil {
+			t.Fatalf("GetCover failed: %v", err)
+		}
+		content, err := os.ReadFile(path) //nolint:gosec // G304: test code, path from the cache under test
+		if err != nil {
+			t.Fatalf("read cached cover: %v", err)
+		}
+		if string(content) != "fake image data" {
+			t.Errorf("cached cover = %q", content)
+		}
 	}
-	if path1 == "" {
-		t.Fatal("expected non-empty path")
-	}
-
-	// Verify file exists
-	if _, err := os.Stat(path1); os.IsNotExist(err) {
-		t.Error("cached file does not exist")
-	}
-
-	// Second request should use cache
-	path2, err := cache.GetCover(1, server.URL+"/cover.jpg")
-	if err != nil {
-		t.Fatalf("GetCover (cached) failed: %v", err)
-	}
-	if path1 != path2 {
-		t.Error("expected same path for cached request")
+	if n := requests.Load(); n != 1 {
+		t.Errorf("expected 1 download, got %d", n)
 	}
 }
 

@@ -65,16 +65,6 @@ func (r *Repository) SearchTags(query string) ([]entities.Tag, error) {
 	return tags, err
 }
 
-// GetTagByID retrieves a tag by ID.
-func (r *Repository) GetTagByID(id uint) (*entities.Tag, error) {
-	var tag entities.Tag
-	err := r.db.First(&tag, id).Error
-	if err != nil {
-		return nil, err
-	}
-	return &tag, nil
-}
-
 // DeleteTag deletes a tag.
 func (r *Repository) DeleteTag(id uint) error {
 	return r.db.Delete(&entities.Tag{}, id).Error

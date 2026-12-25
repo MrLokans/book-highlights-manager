@@ -134,11 +134,15 @@ func TestSearchByISBN_NotFound(t *testing.T) {
 }
 
 func TestSearchByISBN_InvalidISBN(t *testing.T) {
-	client := NewOpenLibraryClient()
-	ctx := context.Background()
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request to %s", r.URL)
+	}))
+	defer server.Close()
 
-	_, err := client.SearchByISBN(ctx, "invalid")
-	if err == nil {
+	client := NewOpenLibraryClient()
+	client.baseURL = server.URL
+
+	if _, err := client.SearchByISBN(context.Background(), "invalid"); err == nil {
 		t.Error("expected error for invalid ISBN")
 	}
 }

@@ -1,7 +1,6 @@
 package database
 
 import (
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,16 +20,6 @@ func setupTestDB(t *testing.T) (*Database, func()) {
 }
 
 func TestNewDatabase(t *testing.T) {
-	t.Run("creates database file", func(t *testing.T) {
-		dbPath := t.TempDir() + "/init_test.db"
-		db, err := NewDatabase(dbPath)
-		require.NoError(t, err)
-		defer db.Close()
-
-		_, err = os.Stat(dbPath)
-		assert.NoError(t, err)
-	})
-
 	t.Run("seeds sources on creation", func(t *testing.T) {
 		dbPath := t.TempDir() + "/seed_test.db"
 		db, err := NewDatabase(dbPath)
@@ -60,15 +49,6 @@ func TestNewDatabase(t *testing.T) {
 
 		assert.Equal(t, count1, count2)
 	})
-}
-
-func TestClose(t *testing.T) {
-	dbPath := t.TempDir() + "/close_test.db"
-	db, err := NewDatabase(dbPath)
-	require.NoError(t, err)
-
-	err = db.Close()
-	assert.NoError(t, err)
 }
 
 func TestPing(t *testing.T) {

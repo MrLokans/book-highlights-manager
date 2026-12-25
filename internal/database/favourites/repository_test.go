@@ -34,30 +34,6 @@ func createTestHighlight(t *testing.T, db *gorm.DB, bookID uint, text string, is
 	return highlight
 }
 
-func TestRepository_SetHighlightFavourite(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	book := createTestBook(t, db, "Test Book")
-	highlight := createTestHighlight(t, db, book.ID, "Test highlight", false)
-
-	// Set as favourite
-	err := repo.SetHighlightFavourite(highlight.ID, true)
-	require.NoError(t, err)
-
-	// Verify
-	var updated entities.Highlight
-	db.First(&updated, highlight.ID)
-	assert.True(t, updated.IsFavorite)
-
-	// Unset favourite
-	err = repo.SetHighlightFavourite(highlight.ID, false)
-	require.NoError(t, err)
-
-	db.First(&updated, highlight.ID)
-	assert.False(t, updated.IsFavorite)
-}
-
 func TestRepository_GetFavouriteHighlights(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)
@@ -79,34 +55,23 @@ func TestRepository_GetFavouriteHighlights_Pagination(t *testing.T) {
 	repo := NewRepository(db)
 
 	book := createTestBook(t, db, "Test Book")
-	for i := 0; i < 5; i++ {
-		createTestHighlight(t, db, book.ID, "Favourite", true)
+	start := time.Date(2024, 1, 1, 0, 0, 0, 0, time.UTC)
+	for i, text := range []string{"oldest", "older", "newer", "newest"} {
+		require.NoError(t, db.Create(&entities.Highlight{
+			BookID: book.ID, Text: text, IsFavorite: true, UpdatedAt: start.AddDate(0, 0, i),
+		}).Error)
 	}
 
-	// Get first page
-	highlights, total, err := repo.GetFavouriteHighlights(2, 0)
-	require.NoError(t, err)
-	assert.Equal(t, int64(5), total)
-	assert.Len(t, highlights, 2)
-
-	// Get second page
-	highlights, _, err = repo.GetFavouriteHighlights(2, 2)
-	require.NoError(t, err)
-	assert.Len(t, highlights, 2)
-}
-
-func TestRepository_GetHighlightByID(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	book := createTestBook(t, db, "Test Book")
-	highlight := createTestHighlight(t, db, book.ID, "Test highlight", false)
-
-	result, err := repo.GetHighlightByID(highlight.ID)
-
-	require.NoError(t, err)
-	assert.Equal(t, highlight.ID, result.ID)
-	assert.Equal(t, "Test highlight", result.Text)
+	for offset, want := range map[int][]string{0: {"newest", "newer"}, 2: {"older", "oldest"}} {
+		highlights, total, err := repo.GetFavouriteHighlights(2, offset)
+		require.NoError(t, err)
+		assert.Equal(t, int64(4), total)
+		var texts []string
+		for _, h := range highlights {
+			texts = append(texts, h.Text)
+		}
+		assert.Equal(t, want, texts, "offset %d", offset)
+	}
 }
 
 func TestRepository_GetHighlightByID_NotFound(t *testing.T) {

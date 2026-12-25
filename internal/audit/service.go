@@ -20,11 +20,6 @@ func NewService(repo *audit.Repository) *Service {
 	return &Service{repo: repo}
 }
 
-// Log records a generic audit event.
-func (s *Service) Log(event *entities.AuditEvent) error {
-	return s.repo.LogEvent(event)
-}
-
 // LogAsync records an audit event in the background (non-blocking).
 func (s *Service) LogAsync(event *entities.AuditEvent) {
 	go func() {

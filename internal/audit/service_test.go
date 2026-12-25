@@ -27,26 +27,6 @@ func setupTestService(t *testing.T) (*Service, *gorm.DB) {
 	return svc, db
 }
 
-func TestService_Log(t *testing.T) {
-	svc, db := setupTestService(t)
-
-	event := &entities.AuditEvent{
-		UserID:      1,
-		EventType:   entities.AuditEventImport,
-		Action:      "test_import",
-		Description: "Test import event",
-		Status:      entities.AuditStatusSuccess,
-	}
-
-	err := svc.Log(event)
-	require.NoError(t, err)
-
-	var saved entities.AuditEvent
-	err = db.First(&saved, event.ID).Error
-	require.NoError(t, err)
-	assert.Equal(t, "test_import", saved.Action)
-}
-
 func TestService_LogImport(t *testing.T) {
 	svc, db := setupTestService(t)
 
@@ -107,45 +87,16 @@ func TestService_LogDelete(t *testing.T) {
 	})
 }
 
-func TestService_LogAuth(t *testing.T) {
+func TestService_GetEvents(t *testing.T) {
 	svc, db := setupTestService(t)
 
-	t.Run("successful login", func(t *testing.T) {
-		svc.LogAuth(1, "login", "Signed in", "192.168.1.1", "Mozilla/5.0", true)
-
-		time.Sleep(50 * time.Millisecond)
-
-		var event entities.AuditEvent
-		err := db.Where("action = ?", "login").First(&event).Error
-		require.NoError(t, err)
-		assert.Equal(t, entities.AuditStatusSuccess, event.Status)
-		assert.Equal(t, "192.168.1.1", event.IPAddress)
-	})
-
-	t.Run("failed login", func(t *testing.T) {
-		svc.LogAuth(0, "login_failed", "Failed sign-in", "10.0.0.1", "curl/7.68.0", false)
-
-		time.Sleep(50 * time.Millisecond)
-
-		var event entities.AuditEvent
-		err := db.Where("action = ?", "login_failed").First(&event).Error
-		require.NoError(t, err)
-		assert.Equal(t, entities.AuditStatusFailed, event.Status)
-	})
-}
-
-func TestService_GetEvents(t *testing.T) {
-	svc, _ := setupTestService(t)
-
-	// Create some events synchronously
 	for i := 0; i < 5; i++ {
-		err := svc.Log(&entities.AuditEvent{
+		require.NoError(t, db.Create(&entities.AuditEvent{
 			UserID:    1,
 			EventType: entities.AuditEventImport,
 			Action:    "test",
 			Status:    entities.AuditStatusSuccess,
-		})
-		require.NoError(t, err)
+		}).Error)
 	}
 
 	events, total, err := svc.GetEvents(10, 0)

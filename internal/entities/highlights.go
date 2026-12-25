@@ -35,14 +35,6 @@ const (
 // ImportStatus tracks the lifecycle of a bulk import operation.
 type ImportStatus string
 
-// Import status values.
-const (
-	ImportStatusPending   ImportStatus = "pending"
-	ImportStatusRunning   ImportStatus = "running"
-	ImportStatusCompleted ImportStatus = "completed"
-	ImportStatusFailed    ImportStatus = "failed"
-)
-
 // Source identifies where highlights were imported from (e.g., "kindle", "apple_books").
 type Source struct {
 	ID          uint      `gorm:"primaryKey" json:"id"`
