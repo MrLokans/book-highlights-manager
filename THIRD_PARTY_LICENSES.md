@@ -7,13 +7,13 @@ text sits next to each file and is included in the image.
 
 ## Vendored JavaScript
 
-### htmx 2.0.4
+### htmx 2.0.11
 
 - **Author:** Big Sky Software
 - **License:** 0BSD (Zero-Clause BSD)
-- **Source:** https://github.com/bigskysoftware/htmx (npm `htmx.org@2.0.4`, `dist/htmx.min.js`)
-- **Files:** `static/vendor/htmx-2.0.4.min.js`, license in `static/vendor/htmx-2.0.4.LICENSE`
-- **SHA-256:** `e209dda5c8235479f3166defc7750e1dbcd5a5c1808b7792fc2e6733768fb447`
+- **Source:** https://github.com/bigskysoftware/htmx (npm `htmx.org@2.0.11`, `dist/htmx.min.js`)
+- **Files:** `static/vendor/htmx-2.0.11.min.js`, license in `static/vendor/htmx-2.0.11.LICENSE`
+- **SHA-256:** `d6fdc75f204e6bdefa99b69bf1e6d4ac69b8a364f77929f45c13476b4000f717`
 
 ## Fonts
 
