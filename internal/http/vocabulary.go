@@ -20,7 +20,6 @@ type VocabularyStore interface {
 	SaveDefinitions(wordID uint, definitions []entities.WordDefinition) error
 	UpdateWordStatus(id uint, status entities.WordStatus, errorMsg string) error
 	GetWordsByHighlight(highlightID uint) ([]entities.Word, error)
-	GetWordsByBook(bookID uint) ([]entities.Word, error)
 	FindWordBySource(word, sourceBookTitle, sourceBookAuthor, sourceHighlightText string) (*entities.Word, error)
 	SearchWords(query string, limit int) ([]entities.Word, error)
 	GetVocabularyStats() (total, pending, enriched, failed int64, err error)

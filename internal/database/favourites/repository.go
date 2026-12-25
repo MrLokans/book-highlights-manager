@@ -61,16 +61,6 @@ func (r *Repository) GetFavouriteHighlights(limit, offset int) ([]entities.Highl
 	return highlights, total, err
 }
 
-// GetFavouriteHighlightsByBook returns all favourite highlights for a specific book.
-func (r *Repository) GetFavouriteHighlightsByBook(bookID uint) ([]entities.Highlight, error) {
-	var highlights []entities.Highlight
-	err := r.db.Preload("Tags").
-		Where("book_id = ? AND is_favorite = ?", bookID, true).
-		Order("location_value ASC, highlighted_at ASC").
-		Find(&highlights).Error
-	return highlights, err
-}
-
 // GetHighlightByID retrieves a highlight by ID (for FavouritesStore interface).
 func (r *Repository) GetHighlightByID(id uint) (*entities.Highlight, error) {
 	var highlight entities.Highlight

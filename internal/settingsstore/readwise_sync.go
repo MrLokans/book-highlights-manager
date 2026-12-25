@@ -73,9 +73,6 @@ func (s *SettingsStore) GetReadwiseSyncToken() string { return s.Get(readwiseSyn
 // GetReadwiseSyncTokenSource returns the configuration source (database, env, or default).
 func (s *SettingsStore) GetReadwiseSyncTokenSource() string { return s.GetSource(readwiseSyncToken) }
 
-// HasReadwiseSyncToken returns whether the setting has a non-empty value.
-func (s *SettingsStore) HasReadwiseSyncToken() bool { return s.GetReadwiseSyncToken() != "" }
-
 // SetReadwiseSyncToken updates the setting value.
 func (s *SettingsStore) SetReadwiseSyncToken(token string) error {
 	return s.Set(readwiseSyncToken, token)

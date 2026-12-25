@@ -36,25 +36,15 @@ func TestRepository_GetByName(t *testing.T) {
 		assert.Equal(t, "Amazon Kindle", source.DisplayName)
 	})
 
+	t.Run("seeds every importable source", func(t *testing.T) {
+		for _, name := range []string{"readwise", "kindle", "apple_books", "moonreader"} {
+			_, err := repo.GetByName(name)
+			assert.NoError(t, err, name)
+		}
+	})
+
 	t.Run("returns error for unknown source", func(t *testing.T) {
 		_, err := repo.GetByName("unknown_source")
 		assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 	})
-}
-
-func TestRepository_GetAll(t *testing.T) {
-	repo, cleanup := setupTestRepo(t)
-	defer cleanup()
-
-	srcs, err := repo.GetAll()
-	require.NoError(t, err)
-	assert.GreaterOrEqual(t, len(srcs), 5)
-
-	names := make(map[string]bool)
-	for _, s := range srcs {
-		names[s.Name] = true
-	}
-	for _, expected := range []string{"readwise", "kindle", "apple_books", "moonreader"} {
-		assert.True(t, names[expected], "expected source %s not found", expected)
-	}
 }

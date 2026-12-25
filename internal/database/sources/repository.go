@@ -26,10 +26,3 @@ func (r *Repository) GetByName(name string) (*entities.Source, error) {
 	}
 	return &source, nil
 }
-
-// GetAll returns all registered import sources.
-func (r *Repository) GetAll() ([]entities.Source, error) {
-	var sources []entities.Source
-	err := r.db.Find(&sources).Error
-	return sources, err
-}

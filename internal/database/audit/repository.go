@@ -72,22 +72,3 @@ func (r *Repository) GetEventsByType(eventType entities.AuditEventType, limit, o
 	err := query.Order("created_at DESC").Limit(limit).Offset(offset).Find(&events).Error
 	return events, total, err
 }
-
-// GetRecentEvents retrieves audit events since a specific time.
-// Returns both system events (user_id=0) and user-specific events.
-func (r *Repository) GetRecentEvents(since time.Time) ([]entities.AuditEvent, error) {
-	var events []entities.AuditEvent
-	query := r.db.Where("created_at > ?", since).Order("created_at DESC")
-	err := query.Find(&events).Error
-	return events, err
-}
-
-// GetEventByID retrieves a single audit event by ID.
-func (r *Repository) GetEventByID(id uint) (*entities.AuditEvent, error) {
-	var event entities.AuditEvent
-	err := r.db.First(&event, id).Error
-	if err != nil {
-		return nil, err
-	}
-	return &event, nil
-}

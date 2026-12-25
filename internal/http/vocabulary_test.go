@@ -47,7 +47,6 @@ func (m *mockVocabStore) UpdateWordStatus(_ uint, _ entities.WordStatus, _ strin
 	return nil
 }
 func (m *mockVocabStore) GetWordsByHighlight(_ uint) ([]entities.Word, error) { return m.words, nil }
-func (m *mockVocabStore) GetWordsByBook(_ uint) ([]entities.Word, error)      { return m.words, nil }
 func (m *mockVocabStore) FindWordBySource(_, _, _, _ string) (*entities.Word, error) {
 	return nil, gorm.ErrRecordNotFound
 }

@@ -95,24 +95,6 @@ func TestRepository_GetFavouriteHighlights_Pagination(t *testing.T) {
 	assert.Len(t, highlights, 2)
 }
 
-func TestRepository_GetFavouriteHighlightsByBook(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	book1 := createTestBook(t, db, "Book 1")
-	book2 := createTestBook(t, db, "Book 2")
-
-	createTestHighlight(t, db, book1.ID, "Book1 Fav", true)
-	createTestHighlight(t, db, book2.ID, "Book2 Fav", true)
-	createTestHighlight(t, db, book1.ID, "Book1 Not Fav", false)
-
-	highlights, err := repo.GetFavouriteHighlightsByBook(book1.ID)
-
-	require.NoError(t, err)
-	assert.Len(t, highlights, 1)
-	assert.Equal(t, "Book1 Fav", highlights[0].Text)
-}
-
 func TestRepository_GetHighlightByID(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

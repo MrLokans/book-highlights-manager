@@ -58,20 +58,6 @@ func TestNewConfig_MoonReaderDefaults(t *testing.T) {
 	assert.Equal(t, "/Apps/Books/.Moon+/Backup", cfg.DropboxPath)
 }
 
-func TestNewConfig_SyncDefaults(t *testing.T) {
-	t.Setenv("OBSIDIAN_SYNC_ENABLED", "")
-	t.Setenv("OBSIDIAN_SYNC_SCHEDULE", "")
-	t.Setenv("READWISE_SYNC_ENABLED", "")
-	t.Setenv("READWISE_SYNC_SCHEDULE", "")
-
-	cfg := NewConfig()
-
-	assert.False(t, cfg.ObsidianSync.Enabled)
-	assert.Equal(t, "0 * * * *", cfg.ObsidianSync.Schedule)
-	assert.False(t, cfg.ReadwiseSync.Enabled)
-	assert.Equal(t, "0 */6 * * *", cfg.ReadwiseSync.Schedule)
-}
-
 func TestNewConfig_DemoDefaults(t *testing.T) {
 	t.Setenv("DEMO_MODE", "")
 	t.Setenv("DEMO_USE_EMBEDDED", "")

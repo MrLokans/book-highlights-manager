@@ -4,7 +4,6 @@ package settingsstore
 import (
 	"time"
 
-	"github.com/mrlokans/assistant/internal/config"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/robfig/cron/v3"
 )
@@ -187,13 +186,4 @@ func GetNextRunTime(schedule string) (*time.Time, error) {
 	}
 	next := sched.Next(time.Now())
 	return &next, nil
-}
-
-// NewObsidianSyncConfigFromEnv creates settings from environment config (for use when database not yet ready)
-func NewObsidianSyncConfigFromEnv(cfg config.ObsidianSync, obsidianCfg config.Obsidian) ObsidianSyncConfig {
-	return ObsidianSyncConfig{
-		Enabled:   cfg.Enabled,
-		ExportDir: obsidianCfg.ExportDir,
-		Schedule:  cfg.Schedule,
-	}
 }

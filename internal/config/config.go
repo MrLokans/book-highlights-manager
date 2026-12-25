@@ -22,8 +22,6 @@ type (
 	Config struct {
 		HTTP
 		Obsidian
-		ObsidianSync
-		ReadwiseSync
 		Global
 		Readwise
 		Database
@@ -48,16 +46,6 @@ type (
 	// Obsidian configures the Obsidian vault export directory.
 	Obsidian struct {
 		ExportDir string // Directory for markdown exports
-	}
-	// ObsidianSync configures scheduled exports to the Obsidian vault.
-	ObsidianSync struct {
-		Enabled  bool
-		Schedule string // Cron format: "0 * * * *" = hourly
-	}
-	// ReadwiseSync configures scheduled imports from Readwise.
-	ReadwiseSync struct {
-		Enabled  bool
-		Schedule string // Cron format: "0 */6 * * *" = every 6 hours
 	}
 
 	// Global holds application-wide settings.
@@ -144,10 +132,6 @@ func NewConfig() *Config {
 	v.SetDefault("host", "0.0.0.0")
 	v.SetDefault("shutdown_timeout_in_seconds", 2)
 	v.SetDefault("obsidian_export_dir", "")
-	v.SetDefault("obsidian_sync_enabled", false)
-	v.SetDefault("obsidian_sync_schedule", "0 * * * *") // Hourly at :00
-	v.SetDefault("readwise_sync_enabled", false)
-	v.SetDefault("readwise_sync_schedule", "0 */6 * * *") // Every 6 hours
 	v.SetDefault("database_path", DefaultDatabasePath)
 	v.SetDefault("templates_path", "./templates")
 	v.SetDefault("static_path", "./static")
@@ -193,14 +177,6 @@ func NewConfig() *Config {
 		},
 		Obsidian: Obsidian{
 			ExportDir: getObsidianExportDir(v),
-		},
-		ObsidianSync: ObsidianSync{
-			Enabled:  v.GetBool("OBSIDIAN_SYNC_ENABLED"),
-			Schedule: v.GetString("OBSIDIAN_SYNC_SCHEDULE"),
-		},
-		ReadwiseSync: ReadwiseSync{
-			Enabled:  v.GetBool("READWISE_SYNC_ENABLED"),
-			Schedule: v.GetString("READWISE_SYNC_SCHEDULE"),
 		},
 		Global: Global{
 			ShutdownTimeoutInSeconds: v.GetInt("SHUTDOWN_TIMEOUT_IN_SECONDS"),

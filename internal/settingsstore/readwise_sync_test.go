@@ -72,7 +72,6 @@ func TestReadwiseSyncToken(t *testing.T) {
 	// Default should be empty
 	assert.Empty(t, store.GetReadwiseSyncToken())
 	assert.Equal(t, "default", store.GetReadwiseSyncTokenSource())
-	assert.False(t, store.HasReadwiseSyncToken())
 
 	// Set via database
 	err := store.SetReadwiseSyncToken("test-token-12345")
@@ -80,7 +79,6 @@ func TestReadwiseSyncToken(t *testing.T) {
 
 	assert.Equal(t, "test-token-12345", store.GetReadwiseSyncToken())
 	assert.Equal(t, "database", store.GetReadwiseSyncTokenSource())
-	assert.True(t, store.HasReadwiseSyncToken())
 }
 
 func TestReadwiseSyncTokenWithEnv(t *testing.T) {
@@ -95,7 +93,6 @@ func TestReadwiseSyncTokenWithEnv(t *testing.T) {
 	// Should read from env
 	assert.Equal(t, "env-token-abc", store.GetReadwiseSyncToken())
 	assert.Equal(t, "environment", store.GetReadwiseSyncTokenSource())
-	assert.True(t, store.HasReadwiseSyncToken())
 
 	// Database should override env
 	err := store.SetReadwiseSyncToken("db-token-xyz")

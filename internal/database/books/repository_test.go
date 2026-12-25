@@ -113,9 +113,10 @@ func TestRepository_SaveBook(t *testing.T) {
 		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Big", Author: "Author", Highlights: highlights()}))
 		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Big", Author: "Author", Highlights: highlights()}))
 
-		_, total, err := repo.GetStats()
+		saved, err := repo.GetAllBooks()
 		require.NoError(t, err)
-		assert.Equal(t, int64(3000), total)
+		require.Len(t, saved, 1)
+		assert.Len(t, saved[0].Highlights, 3000)
 	})
 
 	t.Run("skips permanently deleted book", func(t *testing.T) {
@@ -268,21 +269,6 @@ func TestRepository_DeleteBook(t *testing.T) {
 	assert.ErrorIs(t, err, gorm.ErrRecordNotFound)
 }
 
-func TestRepository_GetStats(t *testing.T) {
-	repo := setupRepo(t)
-
-	require.NoError(t, repo.SaveBook(&entities.Book{
-		Title:      "Stats Book",
-		Author:     "Author",
-		Highlights: []entities.Highlight{{Text: "h1"}, {Text: "h2"}},
-	}))
-
-	totalBooks, totalHighlights, err := repo.GetStats()
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), totalBooks)
-	assert.Equal(t, int64(2), totalHighlights)
-}
-
 func TestRepository_UpdateBookMetadata(t *testing.T) {
 	repo := setupRepo(t)
 
@@ -347,12 +333,6 @@ func TestRepository_Highlights(t *testing.T) {
 		h, err := repo.GetHighlightByID(book.Highlights[0].ID)
 		require.NoError(t, err)
 		assert.Equal(t, "test highlight", h.Text)
-	})
-
-	t.Run("GetHighlightsForBook", func(t *testing.T) {
-		highlights, err := repo.GetHighlightsForBook(book.ID)
-		require.NoError(t, err)
-		assert.Len(t, highlights, 1)
 	})
 
 	t.Run("DeleteHighlight soft deletes", func(t *testing.T) {

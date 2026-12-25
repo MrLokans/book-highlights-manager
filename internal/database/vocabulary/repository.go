@@ -132,13 +132,6 @@ func (r *Repository) GetWordsByHighlight(highlightID uint) ([]entities.Word, err
 	return words, err
 }
 
-// GetWordsByBook returns all words for a specific book.
-func (r *Repository) GetWordsByBook(bookID uint) ([]entities.Word, error) {
-	var words []entities.Word
-	err := r.db.Preload("Definitions").Where("book_id = ?", bookID).Find(&words).Error
-	return words, err
-}
-
 // FindWordBySource checks if a word already exists from the same source.
 func (r *Repository) FindWordBySource(word, sourceBookTitle, sourceBookAuthor, sourceHighlightText string) (*entities.Word, error) {
 	var existing entities.Word

@@ -304,13 +304,3 @@ func (r *Repository) IsBookDeleted(title, author string) (bool, error) {
 		Count(&count).Error
 	return count > 0, err
 }
-
-// GetStats returns total book and highlight counts.
-func (r *Repository) GetStats() (totalBooks int64, totalHighlights int64, err error) {
-	err = r.db.Model(&entities.Book{}).Count(&totalBooks).Error
-	if err != nil {
-		return
-	}
-	err = r.db.Model(&entities.Highlight{}).Count(&totalHighlights).Error
-	return
-}

@@ -35,11 +35,6 @@ func NewRepository(db *gorm.DB) *Repository {
 	return &Repository{db: db, syncType: entities.SyncTypeMetadata}
 }
 
-// NewRepositoryWithType creates a sync repository for a specific sync type.
-func NewRepositoryWithType(db *gorm.DB, syncType entities.SyncType) *Repository {
-	return &Repository{db: db, syncType: syncType}
-}
-
 // GetSyncProgress retrieves the sync progress for the configured sync type.
 func (r *Repository) GetSyncProgress() (*entities.SyncProgress, error) {
 	var progress entities.SyncProgress

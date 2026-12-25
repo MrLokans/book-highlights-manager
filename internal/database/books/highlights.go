@@ -19,19 +19,6 @@ func (r *Repository) GetHighlightByID(id uint) (*entities.Highlight, error) {
 	return &highlight, nil
 }
 
-// GetHighlightsForBook retrieves all highlights for a book.
-func (r *Repository) GetHighlightsForBook(bookID uint) ([]entities.Highlight, error) {
-	var highlights []entities.Highlight
-	err := r.db.Preload("Tags").Where("book_id = ?", bookID).
-		Order("location_value ASC, highlighted_at ASC").Find(&highlights).Error
-	return highlights, err
-}
-
-// UpdateHighlight updates a highlight.
-func (r *Repository) UpdateHighlight(highlight *entities.Highlight) error {
-	return r.db.Save(highlight).Error
-}
-
 // DeleteHighlight performs a soft delete.
 func (r *Repository) DeleteHighlight(id uint) error {
 	return r.db.Transaction(func(tx *gorm.DB) error {
@@ -73,14 +60,4 @@ func (r *Repository) DeleteHighlightPermanently(id uint) error {
 // highlightKey identifies a highlight across re-imports; also the DeletedEntity key.
 func highlightKey(h *entities.Highlight) string {
 	return fmt.Sprintf("%s|%d|%s", h.Text, h.LocationValue, h.HighlightedAt.Format("2006-01-02 15:04:05"))
-}
-
-// IsHighlightDeleted checks if a highlight was permanently deleted.
-func (r *Repository) IsHighlightDeleted(text string, locationValue int, highlightedAt time.Time) (bool, error) {
-	entityKey := highlightKey(&entities.Highlight{Text: text, LocationValue: locationValue, HighlightedAt: highlightedAt})
-	var count int64
-	err := r.db.Model(&entities.DeletedEntity{}).
-		Where("entity_type = ? AND entity_key = ?", "highlight", entityKey).
-		Count(&count).Error
-	return count > 0, err
 }
