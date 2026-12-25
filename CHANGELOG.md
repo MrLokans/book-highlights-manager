@@ -5,6 +5,43 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Upgrade notes
+
+- The first Readwise sync after upgrading is a full one; later syncs start from the last successful run.
+- Book covers are cached in `covers/` next to the database unless `DEMO_COVERS_PATH` is set. Covers cached in `./demo/covers` are fetched again.
+
+### Added
+
+- The audit log records sign-ins, failed sign-ins and lockouts with the client IP.
+
+### Changed
+
+- Exports carry on past a book that fails and report which ones failed; imports show those books as warnings.
+- `moonreader-sync` needs `-backup-dir` (unless `-export-only`); it used to default to a path from the maintainer's machine.
+- CLI imports print plain text and exit with an error when books fail to save.
+
+### Fixed
+
+- Prebuilt release binaries can open their database. All binaries up to 1.0.3 were built without SQLite support and could not.
+- Setup, login and other forms work over plain HTTP when login is enabled.
+- Unticking a checkbox in Settings is saved, and errors from settings forms are shown.
+- Readwise syncs no longer skip highlights after a failed run, and changing a schedule no longer hangs or leaves the old one running.
+- Disconnecting Dropbox during a token refresh no longer crashes the app.
+- `moonreader-dropbox -list` without a token explains what is missing instead of crashing.
+- The API answers 404 instead of 500 for a missing book, highlight or tag.
+- The Readwise API import keeps notes and highlight dates; highlights imported earlier get their date when they are sent again.
+- An unreadable token encryption key file is reported instead of being overwritten, which made stored tokens unusable.
+- Apple Books databases are opened read-only.
+- Tags in exported notes have a stable order, so unchanged notes are not rewritten because of it.
+
+### Removed
+
+- The `parse-markdown` command, which did not work.
+- Settings that had no effect: `AUDIT_DIR`, `AUDIT_RETENTION_DAYS`, `TASK_TIMEOUT`, `TASK_MAX_RETRIES`, `TASK_RETRY_DELAY`, `TASK_RETENTION_DURATION`, `DEMO_DB_PATH`, `DEMO_RESET_INTERVAL`. Audit events are kept forever, as before.
+- API routes the app did not use: `GET /api/tags/:id/books`, `/api/tasks/types`, `/api/highlights/favourites`, `/api/highlights/favourites/count`, `/api/vocabulary/words`, `/api/vocabulary/stats`, `/api/demo/status`, `/api/audit`, `/settings/analytics/preview`, `/settings/obsidian/status`, `/settings/readwise/status`, and `POST /settings/analytics/toggle`.
+
 ## [1.0.3] - 2026-12-20
 
 ### Fixed
