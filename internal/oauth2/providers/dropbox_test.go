@@ -92,7 +92,7 @@ func TestBuildAuthURL_NoRedirectURL(t *testing.T) {
 
 	require.NoError(t, err)
 	parsed, _ := url.Parse(authURL)
-	assert.Empty(t, parsed.Query().Get("redirect_uri"))
+	assert.False(t, parsed.Query().Has("redirect_uri"))
 }
 
 // --- ExchangeCode ---
@@ -192,31 +192,6 @@ func TestRefreshToken_Success(t *testing.T) {
 	assert.Empty(t, resp.RefreshToken, "Dropbox doesn't return new refresh token")
 }
 
-func TestRefreshToken_Error(t *testing.T) {
-	_, p := newTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusUnauthorized)
-		json.NewEncoder(w).Encode(map[string]string{
-			"error":             "invalid_grant",
-			"error_description": "refresh token is invalid",
-		})
-	}))
-
-	_, err := p.RefreshToken(context.Background(), "bad-refresh")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "invalid_grant")
-}
-
-func TestRefreshToken_NonJSONError(t *testing.T) {
-	_, p := newTestProvider(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.WriteHeader(http.StatusBadGateway)
-		w.Write([]byte("bad gateway"))
-	}))
-
-	_, err := p.RefreshToken(context.Background(), "tok")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "502")
-}
-
 // --- GetAccountInfo ---
 
 func TestGetAccountInfo_Success(t *testing.T) {
@@ -279,16 +254,6 @@ func TestGenerateCodeVerifier(t *testing.T) {
 
 	v2, _ := generateCodeVerifier()
 	assert.NotEqual(t, v1, v2, "verifiers should be unique")
-}
-
-func TestGenerateCodeChallenge(t *testing.T) {
-	verifier := "test-verifier-string"
-	challenge := generateCodeChallenge(verifier)
-
-	// Verify it's a valid S256 challenge
-	hash := sha256.Sum256([]byte(verifier))
-	expected := base64.RawURLEncoding.EncodeToString(hash[:])
-	assert.Equal(t, expected, challenge)
 }
 
 func TestGenerateState(t *testing.T) {

@@ -20,12 +20,9 @@ func setupTestStore(t *testing.T) (*TokenStore, func()) {
 	require.NoError(t, err)
 
 	dbPath := filepath.Join(tempDir, "test.db")
-	keyPath := filepath.Join(tempDir, "test-key")
 
 	// Generate encryption key
 	key, err := crypto.GenerateKey()
-	require.NoError(t, err)
-	err = os.WriteFile(keyPath, []byte(key), 0600)
 	require.NoError(t, err)
 
 	store, err := New(Config{
@@ -43,12 +40,6 @@ func setupTestStore(t *testing.T) (*TokenStore, func()) {
 }
 
 func TestNew(t *testing.T) {
-	t.Run("creates store with valid config", func(t *testing.T) {
-		store, cleanup := setupTestStore(t)
-		defer cleanup()
-		assert.NotNil(t, store)
-	})
-
 	t.Run("fails with invalid encryption key", func(t *testing.T) {
 		tempDir, _ := os.MkdirTemp("", "tokenstore-test-*")
 		defer os.RemoveAll(tempDir)
@@ -77,6 +68,15 @@ func TestNew(t *testing.T) {
 		// Key file should exist
 		_, err = os.Stat(keyPath)
 		assert.NoError(t, err)
+
+		// The next start must reuse the key, or stored tokens become unreadable
+		require.NoError(t, store.SaveToken(&entities.DecryptedToken{Provider: entities.OAuthProviderDropbox, AccountID: "a", AccessToken: "kept"}))
+		restarted, err := New(Config{DatabasePath: dbPath, KeyFilePath: keyPath})
+		require.NoError(t, err)
+		defer restarted.Close()
+		token, err := restarted.GetToken(entities.OAuthProviderDropbox, "a")
+		require.NoError(t, err)
+		assert.Equal(t, "kept", token.AccessToken)
 
 		// Key file should have restricted permissions
 		info, _ := os.Stat(keyPath)
@@ -200,7 +200,10 @@ func TestDeleteToken(t *testing.T) {
 	err = store.DeleteToken(entities.OAuthProviderDropbox, "delete@example.com")
 	require.NoError(t, err)
 
-	// Verify it's gone
+	// Verify it's gone, not just hidden: a disconnect leaves no credentials behind
+	var rows int64
+	require.NoError(t, store.db.Unscoped().Model(&entities.OAuthToken{}).Count(&rows).Error)
+	assert.Zero(t, rows)
 	retrieved, err = store.GetToken(entities.OAuthProviderDropbox, "delete@example.com")
 	require.NoError(t, err)
 	assert.Nil(t, retrieved)
@@ -246,6 +249,15 @@ func TestUpdateTokenAfterRefresh(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "new-access-token", retrieved.AccessToken)
 	assert.Equal(t, "old-refresh-token", retrieved.RefreshToken) // Should be unchanged
+	assert.WithinDuration(t, newExpiry, *retrieved.ExpiresAt, time.Second)
+
+	// Reconnecting replaces the expiry too
+	reconnected := time.Now().Add(8 * time.Hour)
+	token.ExpiresAt = &reconnected
+	require.NoError(t, store.SaveToken(token))
+	retrieved, err = store.GetToken(entities.OAuthProviderDropbox, "refresh@example.com")
+	require.NoError(t, err)
+	assert.WithinDuration(t, reconnected, *retrieved.ExpiresAt, time.Second)
 }
 
 func TestListTokens(t *testing.T) {

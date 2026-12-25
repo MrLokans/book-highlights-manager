@@ -20,7 +20,7 @@ func TestHashPassword(t *testing.T) {
 		},
 		{
 			name:     "password too short",
-			password: "short",
+			password: "elevenchar1", // 11 characters
 			cost:     4,
 			wantErr:  ErrPasswordTooShort,
 		},

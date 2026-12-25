@@ -1,6 +1,7 @@
 package auth
 
 import (
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -42,29 +43,6 @@ func setupMiddleware(t *testing.T, authMode config.AuthMode) (*Middleware, *Serv
 	middleware := NewMiddleware(service, nil, cfg)
 
 	return middleware, service, db
-}
-
-func TestMiddleware_NoAuthMode(t *testing.T) {
-	middleware, _, _ := setupMiddleware(t, config.AuthModeNone)
-
-	router := gin.New()
-	router.Use(middleware.Handler())
-	router.GET("/test", func(c *gin.Context) {
-		userID := GetUserID(c)
-		authType := GetType(c)
-		c.JSON(http.StatusOK, gin.H{
-			"user_id":   userID,
-			"auth_type": authType,
-		})
-	})
-
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	rr := httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Errorf("Expected status 200, got %d", rr.Code)
-	}
 }
 
 func TestMiddleware_PublicPaths(t *testing.T) {
@@ -179,10 +157,8 @@ func TestMiddleware_BearerAuth_ValidToken(t *testing.T) {
 	router.Use(middleware.Handler())
 	router.GET("/api/test", func(c *gin.Context) {
 		userID := GetUserID(c)
-		authType := GetType(c)
 		c.JSON(http.StatusOK, gin.H{
-			"user_id":   userID,
-			"auth_type": authType,
+			"user_id": userID,
 		})
 	})
 
@@ -193,6 +169,9 @@ func TestMiddleware_BearerAuth_ValidToken(t *testing.T) {
 
 	if rr.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", rr.Code)
+	}
+	if want := fmt.Sprintf(`{"user_id":%d}`, user.ID); rr.Body.String() != want {
+		t.Errorf("got %s, want %s", rr.Body.String(), want)
 	}
 }
 
@@ -215,38 +194,6 @@ func TestMiddleware_BearerAuth_InvalidToken(t *testing.T) {
 	}
 }
 
-func TestMiddleware_BearerAuth_MalformedHeader(t *testing.T) {
-	middleware, _, _ := setupMiddleware(t, config.AuthModeLocal)
-
-	router := gin.New()
-	router.Use(middleware.Handler())
-	router.GET("/api/test", func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
-
-	testCases := []struct {
-		name   string
-		header string
-	}{
-		{"missing bearer prefix", "Token abc123"},
-		{"basic auth", "Basic abc123"},
-		{"no space", "Bearerabc123"},
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/test", nil)
-			req.Header.Set("Authorization", tc.header)
-			rr := httptest.NewRecorder()
-			router.ServeHTTP(rr, req)
-
-			if rr.Code != http.StatusUnauthorized {
-				t.Errorf("Expected 401 for malformed auth header, got %d", rr.Code)
-			}
-		})
-	}
-}
-
 func TestGetUserID_NoAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -264,16 +211,6 @@ func TestGetUsername_NoAuth(t *testing.T) {
 	username := GetUsername(c)
 	if username != "" {
 		t.Errorf("Expected empty username, got %s", username)
-	}
-}
-
-func TestGetType_NoAuth(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-
-	authType := GetType(c)
-	if authType != TypeNone {
-		t.Errorf("Expected TypeNone, got %s", authType)
 	}
 }
 

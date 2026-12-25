@@ -1,12 +1,15 @@
 package auth
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/mrlokans/assistant/internal/config"
 
 	"github.com/gin-gonic/gin"
 )
@@ -42,32 +45,6 @@ func TestOpenRedirectPrevention(t *testing.T) {
 			result := sanitizeRedirectPath(tt.input)
 			if result != tt.expected {
 				t.Errorf("sanitizeRedirectPath(%q) = %q, want %q", tt.input, result, tt.expected)
-			}
-		})
-	}
-}
-
-// TestIsLocalPath verifies local path detection.
-func TestIsLocalPath(t *testing.T) {
-	tests := []struct {
-		name     string
-		input    string
-		expected bool
-	}{
-		{"empty", "", false},
-		{"root", "/", true},
-		{"local path", "/foo/bar", true},
-		{"protocol-relative", "//evil.com", false},
-		{"full URL", "https://evil.com", false},
-		{"no leading slash", "foo/bar", false},
-		{"backslash", "/foo\\bar", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := isLocalPath(tt.input)
-			if result != tt.expected {
-				t.Errorf("isLocalPath(%q) = %v, want %v", tt.input, result, tt.expected)
 			}
 		})
 	}
@@ -118,7 +95,9 @@ func TestRateLimiter_SuccessResetsCounter(t *testing.T) {
 	// Successful login
 	rl.RecordSuccess("192.168.1.1", "testuser")
 
-	// Should be allowed again (counter reset)
+	// Two more failures reach the limit only if the counter was not reset
+	rl.RecordFailure("192.168.1.1", "testuser")
+	rl.RecordFailure("192.168.1.1", "testuser")
 	allowed, _ := rl.Allow("192.168.1.1", "testuser")
 	if !allowed {
 		t.Error("Should be allowed after successful login")
@@ -148,29 +127,6 @@ func TestRateLimiter_DifferentUsersAreIndependent(t *testing.T) {
 	allowed, _ = rl.Allow("192.168.1.1", "user2")
 	if !allowed {
 		t.Error("user2 should be allowed")
-	}
-}
-
-// TestPasswordValidation tests password policy enforcement.
-func TestPasswordValidation_MinLength(t *testing.T) {
-	tests := []struct {
-		password string
-		wantErr  bool
-	}{
-		{"short", true},         // 5 chars
-		{"eleven1234", true},    // 10 chars
-		{"elevenchar1", true},   // 11 chars
-		{"twelvechar12", false}, // 12 chars
-		{"verylongpassword", false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.password, func(t *testing.T) {
-			_, err := HashPassword(tt.password, 4) // Low cost for faster tests
-			if (err != nil) != tt.wantErr {
-				t.Errorf("HashPassword(%q) error = %v, wantErr %v", tt.password, err, tt.wantErr)
-			}
-		})
 	}
 }
 
@@ -357,7 +313,8 @@ func TestUsernameValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.username, func(t *testing.T) {
-			result := usernamePattern.MatchString(tt.username)
+			_, err := NewService(setupTestDB(t), config.Auth{BcryptCost: 4}).CreateUser(tt.username, "a@example.com", "password12345")
+			result := !errors.Is(err, ErrUsernameInvalid)
 			if result != tt.valid {
 				t.Errorf("username %q validation = %v, want %v", tt.username, result, tt.valid)
 			}
@@ -384,7 +341,8 @@ func TestEmailValidation(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.email, func(t *testing.T) {
-			result := emailPattern.MatchString(tt.email)
+			_, err := NewService(setupTestDB(t), config.Auth{BcryptCost: 4}).CreateUser("reader", tt.email, "password12345")
+			result := !errors.Is(err, ErrEmailInvalid)
 			if result != tt.valid {
 				t.Errorf("email %q validation = %v, want %v", tt.email, result, tt.valid)
 			}

@@ -1,6 +1,8 @@
 package config
 
 import (
+	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -9,115 +11,6 @@ import (
 
 // Note: NewConfig reads the real environment, so tests that check defaults
 // must explicitly clear env vars that might be set in .env-local.
-
-func TestNewConfig_ReturnsNonNil(t *testing.T) {
-	cfg := NewConfig()
-	assert.NotNil(t, cfg)
-}
-
-func TestNewConfig_HTTPDefaults(t *testing.T) {
-	t.Setenv("PORT", "")
-	t.Setenv("HOST", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, 8188, cfg.Port)
-	assert.Equal(t, "0.0.0.0", cfg.Host)
-}
-
-func TestNewConfig_GlobalDefaults(t *testing.T) {
-	t.Setenv("SHUTDOWN_TIMEOUT_IN_SECONDS", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, 2, cfg.ShutdownTimeoutInSeconds)
-}
-
-func TestNewConfig_DatabaseDefaults(t *testing.T) {
-	t.Setenv("DATABASE_PATH", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, DefaultDatabasePath, cfg.Path)
-}
-
-func TestNewConfig_UIDefaults(t *testing.T) {
-	t.Setenv("TEMPLATES_PATH", "")
-	t.Setenv("STATIC_PATH", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, "./templates", cfg.TemplatesPath)
-	assert.Equal(t, "./static", cfg.StaticPath)
-}
-
-func TestNewConfig_MoonReaderDefaults(t *testing.T) {
-	t.Setenv("MOONREADER_DROPBOX_PATH", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, "/Apps/Books/.Moon+/Backup", cfg.DropboxPath)
-}
-
-func TestNewConfig_DemoDefaults(t *testing.T) {
-	t.Setenv("DEMO_MODE", "")
-	t.Setenv("DEMO_USE_EMBEDDED", "")
-	t.Setenv("DEMO_COVERS_PATH", "")
-
-	cfg := NewConfig()
-
-	assert.False(t, cfg.Demo.Enabled)
-	assert.False(t, cfg.UseEmbedded)
-	assert.Empty(t, cfg.CoversPath, "covers go next to the database")
-}
-
-func TestNewConfig_PlausibleDefaults(t *testing.T) {
-	t.Setenv("PLAUSIBLE_DOMAIN", "")
-	t.Setenv("PLAUSIBLE_SCRIPT_URL", "")
-	t.Setenv("PLAUSIBLE_EXTENSIONS", "")
-
-	cfg := NewConfig()
-
-	assert.Empty(t, cfg.Domain)
-	assert.Equal(t, "https://plausible.io/js/script.js", cfg.ScriptURL)
-	assert.Empty(t, cfg.Extensions)
-}
-
-func TestNewConfig_AuthDefaults(t *testing.T) {
-	t.Setenv("AUTH_MODE", "")
-	t.Setenv("AUTH_SESSION_SECRET", "")
-	t.Setenv("AUTH_BCRYPT_COST", "")
-	t.Setenv("AUTH_SECURE_COOKIES", "")
-	t.Setenv("AUTH_MAX_LOGIN_ATTEMPTS", "")
-	t.Setenv("AUTH_RATE_LIMIT_WINDOW", "")
-	t.Setenv("AUTH_LOCKOUT_DURATION", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, AuthModeNone, cfg.Mode)
-	assert.Empty(t, cfg.SessionSecret)
-	assert.Equal(t, 12, cfg.BcryptCost)
-	assert.True(t, cfg.SecureCookies)
-	assert.Equal(t, 5, cfg.MaxLoginAttempts)
-}
-
-func TestNewConfig_TaskDefaults(t *testing.T) {
-	t.Setenv("TASKS_ENABLED", "")
-	t.Setenv("TASK_WORKERS", "")
-
-	cfg := NewConfig()
-
-	assert.True(t, cfg.Tasks.Enabled)
-	assert.Equal(t, 2, cfg.Workers)
-}
-
-func TestNewConfig_OAuth2Defaults(t *testing.T) {
-	t.Setenv("OAUTH2_REFRESH_ENABLED", "")
-
-	cfg := NewConfig()
-
-	assert.True(t, cfg.RefreshEnabled)
-}
 
 func TestNewConfig_EnvOverrides(t *testing.T) {
 	t.Setenv("PORT", "9999")
@@ -149,15 +42,6 @@ func TestNewConfig_EnvOverrides(t *testing.T) {
 	assert.Equal(t, "demo.example.com", cfg.Domain)
 }
 
-func TestNewConfig_ObsidianExportDir_NewEnvVar(t *testing.T) {
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "/new/path")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, "/new/path", cfg.ExportDir)
-}
-
 func TestNewConfig_ObsidianExportDir_LegacyFallback(t *testing.T) {
 	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
 	t.Setenv("OBSIDIAN_VAULT_DIR", "/legacy/path")
@@ -174,24 +58,6 @@ func TestNewConfig_ObsidianExportDir_NewTakesPrecedence(t *testing.T) {
 	cfg := NewConfig()
 
 	assert.Equal(t, "/new/path", cfg.ExportDir)
-}
-
-func TestNewConfig_EmptyWithoutEnv(t *testing.T) {
-	t.Setenv("READWISE_TOKEN", "")
-	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
-	t.Setenv("OBSIDIAN_VAULT_DIR", "")
-	t.Setenv("DROPBOX_APP_KEY", "")
-
-	cfg := NewConfig()
-
-	assert.Empty(t, cfg.Token)
-	assert.Empty(t, cfg.ExportDir)
-	assert.Empty(t, cfg.AppKey)
-}
-
-func TestAuthMode_Constants(t *testing.T) {
-	assert.Equal(t, AuthMode("none"), AuthModeNone)
-	assert.Equal(t, AuthMode("local"), AuthModeLocal)
 }
 
 func TestNewConfig_UnusualValues(t *testing.T) {
@@ -212,4 +78,27 @@ func TestNewConfig_UnusualValues(t *testing.T) {
 	assert.Zero(t, cfg.BcryptCost)
 	assert.True(t, cfg.Demo.Enabled)
 	assert.False(t, cfg.Tasks.Enabled, "only Go's true/false spellings count")
+}
+
+func TestNewConfig_Defaults(t *testing.T) {
+	for _, entry := range os.Environ() {
+		key, _, _ := strings.Cut(entry, "=")
+		t.Setenv(key, "")
+	}
+
+	assert.Equal(t, &Config{
+		HTTP:       HTTP{Port: 8188, Host: "0.0.0.0"},
+		Global:     Global{ShutdownTimeoutInSeconds: 2},
+		Database:   Database{Path: DefaultDatabasePath},
+		UI:         UI{TemplatesPath: "./templates", StaticPath: "./static"},
+		MoonReader: MoonReader{DropboxPath: "/Apps/Books/.Moon+/Backup"},
+		Tasks:      Tasks{Enabled: true, Workers: 2, ReleaseAfter: 15 * time.Minute, CleanupInterval: time.Hour},
+		Auth: Auth{
+			Mode: AuthModeNone, SessionLifetime: 24 * time.Hour, TokenExpiry: 720 * time.Hour,
+			BcryptCost: 12, SecureCookies: true,
+			MaxLoginAttempts: 5, RateLimitWindow: 15 * time.Minute, LockoutDuration: 30 * time.Minute,
+		},
+		Plausible: Plausible{ScriptURL: "https://plausible.io/js/script.js"},
+		OAuth2:    OAuth2{RefreshEnabled: true, CheckInterval: 30 * time.Minute, RefreshMargin: 15 * time.Minute},
+	}, NewConfig())
 }

@@ -121,7 +121,6 @@ func applyMiddleware(router *gin.Engine, cfg RouterConfig) {
 	} else {
 		router.Use(func(c *gin.Context) {
 			c.Set(auth.ContextKeyUserID, auth.DefaultUserID)
-			c.Set(auth.ContextKeyType, auth.TypeNone)
 			c.Next()
 		})
 	}

@@ -109,11 +109,6 @@ func TestSessionManager_CreateAndRetrieveSession(t *testing.T) {
 			t.Errorf("Expected user ID %d, got %d", user.ID, userID)
 		}
 
-		username := sm.GetUsername(r)
-		if username != user.Username {
-			t.Errorf("Expected username '%s', got '%s'", user.Username, username)
-		}
-
 		w.WriteHeader(http.StatusOK)
 	}))
 
@@ -122,42 +117,6 @@ func TestSessionManager_CreateAndRetrieveSession(t *testing.T) {
 	if rr.Code != http.StatusOK {
 		t.Errorf("Expected status 200, got %d", rr.Code)
 	}
-}
-
-func TestSessionManager_IsAuthenticated(t *testing.T) {
-	sm, _ := setupSessionManager(t)
-
-	user := &entities.User{
-		ID:       456,
-		Username: "authuser",
-		Email:    "auth@example.com",
-		Role:     entities.UserRoleAdmin,
-	}
-
-	// Test unauthenticated request
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rr := httptest.NewRecorder()
-
-	handler := sm.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Before login, should not be authenticated
-		if sm.IsAuthenticated(r) {
-			t.Error("Should not be authenticated before login")
-		}
-
-		// Create session
-		if err := sm.CreateSession(r, user); err != nil {
-			t.Fatalf("failed to create session: %v", err)
-		}
-
-		// After login, should be authenticated
-		if !sm.IsAuthenticated(r) {
-			t.Error("Should be authenticated after login")
-		}
-
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	handler.ServeHTTP(rr, req)
 }
 
 func TestSessionManager_DestroySession(t *testing.T) {

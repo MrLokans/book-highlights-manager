@@ -130,12 +130,3 @@ func GenerateKey() (string, error) {
 	}
 	return base64.StdEncoding.EncodeToString(key), nil
 }
-
-// GenerateKeyBytes generates a new random 32-byte key for AES-256.
-func GenerateKeyBytes() ([]byte, error) {
-	key := make([]byte, KeySize)
-	if _, err := io.ReadFull(rand.Reader, key); err != nil {
-		return nil, fmt.Errorf("failed to generate key: %w", err)
-	}
-	return key, nil
-}

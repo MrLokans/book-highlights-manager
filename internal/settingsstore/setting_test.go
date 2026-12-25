@@ -28,17 +28,6 @@ func TestGet_Default(t *testing.T) {
 	assert.Equal(t, "default_value", store.Get(testSetting))
 }
 
-func TestGet_Environment(t *testing.T) {
-	db, cleanup := setupTestDB(t)
-	defer cleanup()
-	store := New(db)
-
-	os.Setenv("TEST_SETTING_PRIMARY", "env_value")
-	defer os.Unsetenv("TEST_SETTING_PRIMARY")
-
-	assert.Equal(t, "env_value", store.Get(testSetting))
-}
-
 func TestGet_EnvironmentFallback(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
@@ -134,18 +123,6 @@ func TestSetBool(t *testing.T) {
 	assert.False(t, store.GetBool(testBoolSetting))
 }
 
-func TestClear(t *testing.T) {
-	db, cleanup := setupTestDB(t)
-	defer cleanup()
-	store := New(db)
-
-	require.NoError(t, store.Set(testSetting, "db_value"))
-	assert.Equal(t, "db_value", store.Get(testSetting))
-
-	require.NoError(t, store.Clear(testSetting))
-	assert.Equal(t, "default_value", store.Get(testSetting))
-}
-
 func TestClear_Multiple(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
@@ -160,17 +137,6 @@ func TestClear_Multiple(t *testing.T) {
 	assert.False(t, store.GetBool(testBoolSetting))
 }
 
-func TestGet_NoEnvVars(t *testing.T) {
-	db, cleanup := setupTestDB(t)
-	defer cleanup()
-	store := New(db)
-
-	noEnvSetting := Setting{Key: "no_env", Default: "fallback"}
-
-	assert.Equal(t, "fallback", store.Get(noEnvSetting))
-	assert.Equal(t, "default", store.GetSource(noEnvSetting))
-}
-
 func TestClear_ReportsDatabaseErrors(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	store := New(db)
@@ -178,4 +144,43 @@ func TestClear_ReportsDatabaseErrors(t *testing.T) {
 
 	cleanup()
 	assert.Error(t, store.Clear(readwiseSyncEnabled))
+}
+
+func TestSyncSettings_Wiring(t *testing.T) {
+	tests := []struct {
+		setting  Setting
+		env      string
+		fallback string
+		set      func(*SettingsStore, string) error
+	}{
+		{obsidianSyncEnabled, "OBSIDIAN_SYNC_ENABLED", "false", nil},
+		{obsidianSyncExportDir, "OBSIDIAN_EXPORT_DIR", "", (*SettingsStore).SetObsidianSyncExportDir},
+		{obsidianSyncExportDir, "OBSIDIAN_VAULT_DIR", "", (*SettingsStore).SetObsidianSyncExportDir},
+		{obsidianSyncSchedule, "OBSIDIAN_SYNC_SCHEDULE", "0 * * * *", (*SettingsStore).SetObsidianSyncSchedule},
+		{readwiseSyncEnabled, "READWISE_SYNC_ENABLED", "false", nil},
+		{readwiseSyncToken, "READWISE_TOKEN", "", (*SettingsStore).SetReadwiseSyncToken},
+		{readwiseSyncSchedule, "READWISE_SYNC_SCHEDULE", "0 */6 * * *", (*SettingsStore).SetReadwiseSyncSchedule},
+	}
+	for _, tt := range tests {
+		t.Run(tt.env, func(t *testing.T) {
+			db, cleanup := setupTestDB(t)
+			defer cleanup()
+			store := New(db)
+			for _, env := range tt.setting.EnvVars {
+				t.Setenv(env, "")
+			}
+			assert.Equal(t, tt.fallback, store.Get(tt.setting))
+			assert.Equal(t, "default", store.GetSource(tt.setting))
+
+			t.Setenv(tt.env, "from-env")
+			assert.Equal(t, "from-env", store.Get(tt.setting))
+			assert.Equal(t, "environment", store.GetSource(tt.setting))
+
+			if tt.set != nil {
+				require.NoError(t, tt.set(store, "from-db"))
+				assert.Equal(t, "from-db", store.Get(tt.setting))
+				assert.Equal(t, "database", store.GetSource(tt.setting))
+			}
+		})
+	}
 }

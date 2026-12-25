@@ -15,18 +15,6 @@ import (
 const (
 	ContextKeyUserID   = "auth_user_id"
 	ContextKeyUsername = "auth_username"
-	ContextKeyType     = "auth_type" // "session", "bearer", or "none"
-)
-
-// Type indicates how the user was authenticated
-// Type identifies how a request was authenticated.
-type Type string
-
-// Authentication type constants.
-const (
-	TypeNone    Type = "none"
-	TypeSession Type = "session"
-	TypeBearer  Type = "bearer"
 )
 
 // DefaultUserID is used when authentication is disabled
@@ -74,7 +62,6 @@ func (m *Middleware) Handler() gin.HandlerFunc {
 func (m *Middleware) noAuthHandler() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		c.Set(ContextKeyUserID, DefaultUserID)
-		c.Set(ContextKeyType, TypeNone)
 		c.Next()
 	}
 }
@@ -85,21 +72,20 @@ func (m *Middleware) authHandler() gin.HandlerFunc {
 		// Check if path is public
 		if m.isPublicPath(c.Request.URL.Path) {
 			c.Set(ContextKeyUserID, DefaultUserID)
-			c.Set(ContextKeyType, TypeNone)
 			c.Next()
 			return
 		}
 
 		// Try Bearer token first (for API clients)
 		if user := m.tryBearerAuth(c); user != nil {
-			m.setUserContext(c, user, TypeBearer)
+			m.setUserContext(c, user)
 			c.Next()
 			return
 		}
 
 		// Try session auth (for web UI)
 		if user := m.trySessionAuth(c); user != nil {
-			m.setUserContext(c, user, TypeSession)
+			m.setUserContext(c, user)
 			c.Next()
 			return
 		}
@@ -160,10 +146,9 @@ func (m *Middleware) trySessionAuth(c *gin.Context) *entities.User {
 }
 
 // setUserContext stores user information in the Gin context.
-func (m *Middleware) setUserContext(c *gin.Context, user *entities.User, authType Type) {
+func (m *Middleware) setUserContext(c *gin.Context, user *entities.User) {
 	c.Set(ContextKeyUserID, user.ID)
 	c.Set(ContextKeyUsername, user.Username)
-	c.Set(ContextKeyType, authType)
 }
 
 // isPublicPath checks if a path should be accessible without authentication.
@@ -223,16 +208,6 @@ func GetUsername(c *gin.Context) string {
 		}
 	}
 	return ""
-}
-
-// GetType retrieves the authentication method used.
-func GetType(c *gin.Context) Type {
-	if t, exists := c.Get(ContextKeyType); exists {
-		if authType, ok := t.(Type); ok {
-			return authType
-		}
-	}
-	return TypeNone
 }
 
 // loginURL sends the user to /login and back to the full original URL afterwards,

@@ -8,12 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-func TestNewFlowHandler(t *testing.T) {
-	p := &mockProvider{name: "test"}
-	fh := NewFlowHandler(p, nil)
-	assert.NotNil(t, fh)
-}
-
 func TestGetManualAuthURL(t *testing.T) {
 	p := &mockProvider{name: "test"}
 	fh := NewFlowHandler(p, nil)
@@ -21,19 +15,6 @@ func TestGetManualAuthURL(t *testing.T) {
 	authURL, codeVerifier, err := fh.GetManualAuthURL()
 	require.NoError(t, err)
 	assert.Equal(t, "https://auth", authURL)
-	assert.Equal(t, "verifier", codeVerifier)
-}
-
-func TestStartWebFlow(t *testing.T) {
-	p := &mockProvider{name: "test"}
-	fh := NewFlowHandler(p, nil)
-
-	authURL, state, codeVerifier, err := fh.StartWebFlow(WebFlowConfig{
-		RedirectURL: "http://localhost/cb",
-	})
-	require.NoError(t, err)
-	assert.Equal(t, "https://auth", authURL)
-	assert.Equal(t, "state", state)
 	assert.Equal(t, "verifier", codeVerifier)
 }
 

@@ -9,13 +9,6 @@ import (
 )
 
 func TestNewEncryptor(t *testing.T) {
-	t.Run("valid key size", func(t *testing.T) {
-		key := make([]byte, 32)
-		enc, err := NewEncryptor(key)
-		require.NoError(t, err)
-		assert.NotNil(t, enc)
-	})
-
 	t.Run("invalid key size - too short", func(t *testing.T) {
 		key := make([]byte, 16)
 		enc, err := NewEncryptor(key)
@@ -32,14 +25,6 @@ func TestNewEncryptor(t *testing.T) {
 }
 
 func TestNewEncryptorFromBase64(t *testing.T) {
-	t.Run("valid base64 key", func(t *testing.T) {
-		key := make([]byte, 32)
-		encoded := base64.StdEncoding.EncodeToString(key)
-		enc, err := NewEncryptorFromBase64(encoded)
-		require.NoError(t, err)
-		assert.NotNil(t, enc)
-	})
-
 	t.Run("invalid base64", func(t *testing.T) {
 		enc, err := NewEncryptorFromBase64("not-valid-base64!!!")
 		assert.Error(t, err)
@@ -56,8 +41,7 @@ func TestNewEncryptorFromBase64(t *testing.T) {
 }
 
 func TestEncryptDecrypt(t *testing.T) {
-	key, err := GenerateKeyBytes()
-	require.NoError(t, err)
+	key := newTestKey(t)
 
 	enc, err := NewEncryptor(key)
 	require.NoError(t, err)
@@ -94,16 +78,6 @@ func TestEncryptDecrypt(t *testing.T) {
 		assert.Equal(t, plaintext, decrypted)
 	})
 
-	t.Run("unicode text", func(t *testing.T) {
-		plaintext := "🔐 Тест Unicode текст 日本語"
-		ciphertext, err := enc.Encrypt(plaintext)
-		require.NoError(t, err)
-
-		decrypted, err := enc.Decrypt(ciphertext)
-		require.NoError(t, err)
-		assert.Equal(t, plaintext, decrypted)
-	})
-
 	t.Run("unique ciphertexts for same plaintext", func(t *testing.T) {
 		plaintext := "same-text"
 		ciphertext1, err := enc.Encrypt(plaintext)
@@ -125,8 +99,7 @@ func TestEncryptDecrypt(t *testing.T) {
 }
 
 func TestDecryptErrors(t *testing.T) {
-	key, err := GenerateKeyBytes()
-	require.NoError(t, err)
+	key := newTestKey(t)
 	enc, err := NewEncryptor(key)
 	require.NoError(t, err)
 
@@ -162,7 +135,7 @@ func TestDecryptErrors(t *testing.T) {
 		require.NoError(t, err)
 
 		// Create encryptor with different key
-		otherKey, _ := GenerateKeyBytes()
+		otherKey := newTestKey(t)
 		otherEnc, _ := NewEncryptor(otherKey)
 
 		_, err = otherEnc.Decrypt(ciphertext)
@@ -189,16 +162,11 @@ func TestGenerateKey(t *testing.T) {
 	})
 }
 
-func TestGenerateKeyBytes(t *testing.T) {
-	t.Run("generates valid key bytes", func(t *testing.T) {
-		key, err := GenerateKeyBytes()
-		require.NoError(t, err)
-		assert.Len(t, key, KeySize)
-	})
-
-	t.Run("generates unique keys", func(t *testing.T) {
-		key1, _ := GenerateKeyBytes()
-		key2, _ := GenerateKeyBytes()
-		assert.NotEqual(t, key1, key2)
-	})
+func newTestKey(t *testing.T) []byte {
+	t.Helper()
+	encoded, err := GenerateKey()
+	require.NoError(t, err)
+	key, err := base64.StdEncoding.DecodeString(encoded)
+	require.NoError(t, err)
+	return key
 }

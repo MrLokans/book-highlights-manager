@@ -39,12 +39,8 @@ func TestTokenResponse_ExpiresAt_WithExpiry(t *testing.T) {
 	assert.WithinDuration(t, time.Now().Add(time.Hour), *exp, 5*time.Second)
 }
 
-func TestTokenResponse_ExpiresAt_Zero(t *testing.T) {
-	resp := &TokenResponse{ExpiresIn: 0}
-	assert.Nil(t, resp.ExpiresAt())
-}
-
-func TestTokenResponse_ExpiresAt_Negative(t *testing.T) {
-	resp := &TokenResponse{ExpiresIn: -1}
-	assert.Nil(t, resp.ExpiresAt())
+func TestTokenResponse_ExpiresAt_Unknown(t *testing.T) {
+	for _, seconds := range []int{0, -1} {
+		assert.Nil(t, (&TokenResponse{ExpiresIn: seconds}).ExpiresAt(), seconds)
+	}
 }

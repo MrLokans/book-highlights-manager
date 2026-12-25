@@ -95,11 +95,6 @@ func (sm *SessionManager) GetUserID(r *http.Request) uint {
 	return uint(sm.GetInt(r.Context(), SessionKeyUserID)) //nolint:gosec // G115: user IDs won't overflow
 }
 
-// GetUsername retrieves the username from the session.
-func (sm *SessionManager) GetUsername(r *http.Request) string {
-	return sm.GetString(r.Context(), SessionKeyUsername)
-}
-
 // IsAuthenticated returns true if the request has a valid session.
 func (sm *SessionManager) IsAuthenticated(r *http.Request) bool {
 	return sm.GetUserID(r) != 0
