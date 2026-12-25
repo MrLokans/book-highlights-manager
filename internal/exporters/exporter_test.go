@@ -147,16 +147,14 @@ func TestGenerateMarkdown(t *testing.T) {
 		assert.Contains(t, markdown, "> Third highlight")
 	})
 
-	t.Run("includes created_at date", func(t *testing.T) {
-		book := &entities.Book{
-			Title:  "Date Book",
-			Author: "Author",
-		}
+	t.Run("created_at is the day the book was added", func(t *testing.T) {
+		book := &entities.Book{Title: "Date Book", CreatedAt: time.Date(2024, 3, 5, 12, 0, 0, 0, time.Local)}
+		assert.Contains(t, GenerateMarkdown(book), "created_at: 2024-03-05\n")
+	})
 
-		markdown := GenerateMarkdown(book)
-
+	t.Run("created_at is today for a book that was never stored", func(t *testing.T) {
 		today := time.Now().Format("2006-01-02")
-		assert.Contains(t, markdown, "created_at: "+today)
+		assert.Contains(t, GenerateMarkdown(&entities.Book{Title: "New"}), "created_at: "+today)
 	})
 }
 
@@ -640,4 +638,41 @@ func TestExportVocabulary(t *testing.T) {
 	require.NoError(t, err)
 
 	assert.FileExists(t, filepath.Join(tempDir, "vocabulary.md"))
+}
+
+func TestGenerateVocabularyMarkdown_CreatedAtIsOldestWord(t *testing.T) {
+	day := func(d int) time.Time { return time.Date(2024, 3, d, 12, 0, 0, 0, time.Local) }
+	md := GenerateVocabularyMarkdown([]entities.Word{{Word: "a", CreatedAt: day(9)}, {Word: "b", CreatedAt: day(5)}, {Word: "c", CreatedAt: day(7)}})
+	assert.Contains(t, md, "created_at: 2024-03-05\n")
+}
+
+func TestMarkdownExporter_LeavesUnchangedNotesAlone(t *testing.T) {
+	dir := t.TempDir()
+	exporter := NewMarkdownExporter(dir)
+	old := time.Date(2024, 3, 5, 12, 0, 0, 0, time.Local)
+	books := []entities.Book{{Title: "Same", CreatedAt: old}}
+	words := []entities.Word{{Word: "same", CreatedAt: old}}
+	export := func() {
+		_, err := exporter.Export(books)
+		require.NoError(t, err)
+		require.NoError(t, exporter.ExportVocabulary(words))
+	}
+	export()
+
+	notes := []string{filepath.Join(dir, "unknown", "Same.md"), filepath.Join(dir, "vocabulary.md")}
+	for _, note := range notes {
+		require.NoError(t, os.Chtimes(note, old, old))
+	}
+	export()
+	for _, note := range notes {
+		info, err := os.Stat(note)
+		require.NoError(t, err)
+		assert.True(t, info.ModTime().Equal(old), "%s was rewritten", note)
+	}
+
+	books[0].Author = "Changed"
+	export()
+	content, err := os.ReadFile(notes[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(content), "Changed")
 }

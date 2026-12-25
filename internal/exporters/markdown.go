@@ -67,20 +67,27 @@ func (exporter *MarkdownExporter) exportBook(book entities.Book, exportDir strin
 
 	fmt.Printf("Exporting book: %s to %s\n", book.Title, outputPath)
 
-	outpotBookFile, err := os.Create(filepath.Clean(outputPath))
-	if err != nil {
+	if err := writeNote(outputPath, GenerateMarkdown(&book)); err != nil {
 		return "", err
 	}
-	defer outpotBookFile.Close()
-
-	// Use the shared markdown generation function
-	content := GenerateMarkdown(&book)
-
-	_, writeError := outpotBookFile.WriteString(content)
-	if writeError != nil {
-		return "", writeError
-	}
 	return outputPath, nil
+}
+
+// writeNote leaves a file that already has this content alone, so vault sync sees no change.
+func writeNote(path, content string) error {
+	path = filepath.Clean(path)
+	if current, err := os.ReadFile(path); err == nil && string(current) == content {
+		return nil
+	}
+	return os.WriteFile(path, []byte(content), 0o644) //nolint:gosec // G306: must be world-readable for vault sync
+}
+
+// noteDate formats the day a record was stored; records that never were get today's date.
+func noteDate(added time.Time) string {
+	if added.IsZero() {
+		added = time.Now()
+	}
+	return added.Local().Format("2006-01-02")
 }
 
 // sanitizeFilename removes/replaces characters that are invalid in filenames
@@ -109,11 +116,10 @@ func GenerateMarkdown(book *entities.Book) string {
 		sourceFolder = book.Source.Name
 	}
 
-	currentDateTime := time.Now().Format("2006-01-02")
 	fmt.Fprintf(&builder, "---\n")
 	fmt.Fprintf(&builder, "content_source: %s\n", sourceFolder)
 	fmt.Fprintf(&builder, "content_type: book_highlights\n")
-	fmt.Fprintf(&builder, "created_at: %s\n", currentDateTime)
+	fmt.Fprintf(&builder, "created_at: %s\n", noteDate(book.CreatedAt))
 	fmt.Fprintf(&builder, "title: \"%s\"\n", strings.ReplaceAll(book.Title, "\"", "\\\""))
 	fmt.Fprintf(&builder, "author: \"%s\"\n", strings.ReplaceAll(book.Author, "\"", "\\\""))
 	fmt.Fprintf(&builder, "highlights_count: %d\n", len(book.Highlights))
@@ -270,10 +276,15 @@ func countFavorites(highlights []entities.Highlight) int {
 func GenerateVocabularyMarkdown(words []entities.Word) string {
 	var builder strings.Builder
 
-	currentDateTime := time.Now().Format("2006-01-02")
+	var oldest time.Time
+	for i := range words {
+		if added := words[i].CreatedAt; oldest.IsZero() || added.Before(oldest) {
+			oldest = added
+		}
+	}
 	fmt.Fprintf(&builder, "---\n")
 	fmt.Fprintf(&builder, "content_type: vocabulary\n")
-	fmt.Fprintf(&builder, "created_at: %s\n", currentDateTime)
+	fmt.Fprintf(&builder, "created_at: %s\n", noteDate(oldest))
 	fmt.Fprintf(&builder, "word_count: %d\n", len(words))
 
 	// Count enriched words
@@ -338,15 +349,7 @@ func (exporter *MarkdownExporter) ExportVocabulary(words []entities.Word) error 
 	outputPath := fmt.Sprintf("%s/vocabulary.md", exportDir)
 	fmt.Printf("Exporting vocabulary (%d words) to %s\n", len(words), outputPath)
 
-	file, err := os.Create(filepath.Clean(outputPath))
-	if err != nil {
-		return fmt.Errorf("failed to create vocabulary file: %w", err)
-	}
-	defer file.Close()
-
-	content := GenerateVocabularyMarkdown(words)
-	_, err = file.WriteString(content)
-	if err != nil {
+	if err := writeNote(outputPath, GenerateVocabularyMarkdown(words)); err != nil {
 		return fmt.Errorf("failed to write vocabulary file: %w", err)
 	}
 

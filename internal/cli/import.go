@@ -79,8 +79,9 @@ func importBooksToDatabase(db *database.Database, books []entities.Book) error {
 	booksRepo := booksdb.NewRepository(db.DB, sources.NewRepository(db.DB))
 
 	var savedBooks, savedHighlights int
-	for _, book := range books {
-		if err := booksRepo.SaveBook(&book); err != nil {
+	for i := range books {
+		book := &books[i] // not a copy: the export that follows needs the stored date
+		if err := booksRepo.SaveBook(book); err != nil {
 			fmt.Printf("  Failed to save \"%s\": %v\n", book.Title, err)
 			continue
 		}

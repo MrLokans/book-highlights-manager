@@ -107,6 +107,7 @@ func (r *Repository) ImportBook(book *entities.Book) (added int, err error) {
 	case nil:
 		// Book exists, merge highlights
 		book.ID = existingBook.ID
+		book.CreatedAt = existingBook.CreatedAt
 		added = mergeHighlights(book, existingBook.Highlights)
 
 		saveErr = r.db.Transaction(func(tx *gorm.DB) error {

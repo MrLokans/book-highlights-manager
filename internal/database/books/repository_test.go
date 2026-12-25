@@ -197,6 +197,16 @@ func TestRepository_ImportBook_CountsOnlyNewHighlights(t *testing.T) {
 	assert.Equal(t, 1, added, "only the new highlight counts")
 }
 
+func TestRepository_ImportBook_ReimportCarriesStoredDate(t *testing.T) {
+	repo := setupRepo(t)
+	added := time.Date(2024, 3, 5, 12, 0, 0, 0, time.UTC)
+	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Old", Author: "Author", CreatedAt: added}))
+
+	again := &entities.Book{Title: "Old", Author: "Author"}
+	require.NoError(t, repo.SaveBook(again))
+	assert.True(t, again.CreatedAt.Equal(added), "got %s", again.CreatedAt)
+}
+
 func TestRepository_GetBookByID(t *testing.T) {
 	repo := setupRepo(t)
 

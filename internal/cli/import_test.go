@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/mrlokans/assistant/internal/crypto"
 	"github.com/mrlokans/assistant/internal/database"
@@ -47,6 +48,16 @@ func TestImportBooks_SavesAndExports(t *testing.T) {
 	files, err := filepath.Glob(filepath.Join(opts.OutputDir, "*", "*.md"))
 	require.NoError(t, err)
 	assert.Len(t, files, 1)
+
+	// A later import of the same book keeps its original date
+	added := time.Date(2024, 3, 5, 12, 0, 0, 0, time.Local)
+	require.NoError(t, db.DB.Model(&entities.Book{}).Where("title = ?", "A").Update("created_at", added).Error)
+	require.NoError(t, importBooks([]entities.Book{{
+		Title: "A", Source: entities.Source{Name: "kindle"}, Highlights: []entities.Highlight{{Text: "one"}},
+	}}, opts))
+	note, err := os.ReadFile(files[0])
+	require.NoError(t, err)
+	assert.Contains(t, string(note), "created_at: 2024-03-05\n")
 }
 
 func TestSyncMoonReader(t *testing.T) {
