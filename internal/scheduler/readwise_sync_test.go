@@ -172,7 +172,7 @@ func TestReadwiseSyncScheduler_Start_Disabled(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 	assert.False(t, sched.IsRunning())
 }
@@ -186,7 +186,7 @@ func TestReadwiseSyncScheduler_Start_NoToken(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 	assert.False(t, sched.IsRunning(), "should not start without token")
 }
@@ -199,7 +199,7 @@ func TestReadwiseSyncScheduler_Start_InvalidSchedule(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid cron schedule")
 }
@@ -212,7 +212,7 @@ func TestReadwiseSyncScheduler_Start_Success(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, &mockSourceLookup{source: &entities.Source{Name: "readwise"}}, store, readwise.NewClient(), nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	require.NoError(t, err)
 	assert.True(t, sched.IsRunning())
 	assert.NotNil(t, sched.GetNextRunTime())
@@ -228,10 +228,10 @@ func TestReadwiseSyncScheduler_Start_AlreadyRunning(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, nil, store, readwise.NewClient(), nil)
-	require.NoError(t, sched.Start(context.Background()))
+	require.NoError(t, sched.Start())
 	defer sched.Stop()
 
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 }
 
@@ -245,7 +245,7 @@ func TestReadwiseSyncScheduler_Reschedule(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(&mockBookSaver{}, nil, store, readwise.NewClient(), nil)
-	require.NoError(t, sched.Start(context.Background()))
+	require.NoError(t, sched.Start())
 
 	db.settings["readwise_sync_schedule"] = "*/10 * * * *"
 	err := sched.Reschedule()
@@ -256,14 +256,13 @@ func TestReadwiseSyncScheduler_Reschedule(t *testing.T) {
 
 // --- RunNow / runSync ---
 
-func TestReadwiseSyncScheduler_RunNow_Disabled(t *testing.T) {
+func TestReadwiseSyncScheduler_RunNow_Disabled(_ *testing.T) {
 	db := newMockSettingsDB()
 	db.settings["readwise_sync_enabled"] = "false"
 	store := settingsstore.New(db)
 
 	sched := NewReadwiseSyncScheduler(nil, nil, store, nil, nil)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 }
 
 func TestReadwiseSyncScheduler_RunSync_NoToken(t *testing.T) {

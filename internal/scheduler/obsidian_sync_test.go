@@ -1,7 +1,6 @@
 package scheduler
 
 import (
-	"context"
 	"fmt"
 	"sync"
 	"testing"
@@ -97,7 +96,7 @@ func TestObsidianSyncScheduler_Start_Disabled(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 	assert.False(t, sched.IsRunning())
 }
@@ -112,7 +111,7 @@ func TestObsidianSyncScheduler_Start_NoExportDir(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 	assert.False(t, sched.IsRunning())
 }
@@ -125,7 +124,7 @@ func TestObsidianSyncScheduler_Start_InvalidSchedule(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(nil, nil, store, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "invalid cron schedule")
 	assert.False(t, sched.IsRunning())
@@ -139,7 +138,7 @@ func TestObsidianSyncScheduler_Start_Success(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	require.NoError(t, err)
 	assert.True(t, sched.IsRunning())
 	assert.NotNil(t, sched.GetNextRunTime())
@@ -155,33 +154,13 @@ func TestObsidianSyncScheduler_Start_AlreadyRunning(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	require.NoError(t, sched.Start(context.Background()))
+	require.NoError(t, sched.Start())
 	defer sched.Stop()
 
 	// Second start is a no-op
-	err := sched.Start(context.Background())
+	err := sched.Start()
 	assert.NoError(t, err)
 	assert.True(t, sched.IsRunning())
-}
-
-// --- Stop ---
-
-func TestObsidianSyncScheduler_StopViaContextCancel(t *testing.T) {
-	db := newMockSettingsDB()
-	db.settings["obsidian_sync_enabled"] = "true"
-	db.settings["obsidian_sync_export_dir"] = t.TempDir()
-	db.settings["obsidian_sync_schedule"] = "0 * * * *"
-	store := settingsstore.New(db)
-
-	ctx, cancel := context.WithCancel(context.Background())
-	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	require.NoError(t, sched.Start(ctx))
-	assert.True(t, sched.IsRunning())
-
-	cancel()
-	// Give the goroutine time to react
-	time.Sleep(100 * time.Millisecond)
-	assert.False(t, sched.IsRunning())
 }
 
 // --- Reschedule ---
@@ -194,7 +173,7 @@ func TestObsidianSyncScheduler_Reschedule(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	require.NoError(t, sched.Start(context.Background()))
+	require.NoError(t, sched.Start())
 	assert.True(t, sched.IsRunning())
 
 	// Change schedule and reschedule
@@ -221,14 +200,13 @@ func TestObsidianSyncScheduler_Reschedule_WhenNotRunning(t *testing.T) {
 
 // --- RunNow ---
 
-func TestObsidianSyncScheduler_RunNow_Disabled(t *testing.T) {
+func TestObsidianSyncScheduler_RunNow_Disabled(_ *testing.T) {
 	db := newMockSettingsDB()
 	db.settings["obsidian_sync_enabled"] = "false"
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 }
 
 func TestObsidianSyncScheduler_RunNow_NoBooks(t *testing.T) {
@@ -241,8 +219,7 @@ func TestObsidianSyncScheduler_RunNow_NoBooks(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{books: nil}, nil, store, nil)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 
 	// Give runSync goroutine time to complete
 	time.Sleep(100 * time.Millisecond)
@@ -266,8 +243,7 @@ func TestObsidianSyncScheduler_RunNow_WithBooks(t *testing.T) {
 	}
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{books: books}, nil, store, nil)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 
 	time.Sleep(200 * time.Millisecond)
 
@@ -288,8 +264,7 @@ func TestObsidianSyncScheduler_RunNow_DBError(t *testing.T) {
 		&mockBookDataSource{err: fmt.Errorf("db connection failed")},
 		nil, store, nil,
 	)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 
 	time.Sleep(100 * time.Millisecond)
 
@@ -307,8 +282,7 @@ func TestObsidianSyncScheduler_RunNow_NoExportDir(t *testing.T) {
 	store := settingsstore.New(db)
 
 	sched := NewObsidianSyncScheduler(&mockBookDataSource{}, nil, store, nil)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 
 	time.Sleep(100 * time.Millisecond)
 
@@ -338,8 +312,7 @@ func TestObsidianSyncScheduler_RunNow_WithVocabulary(t *testing.T) {
 		&mockVocabularyReader{words: words, total: 1},
 		store, nil,
 	)
-	err := sched.RunNow()
-	assert.NoError(t, err)
+	sched.RunNow()
 
 	time.Sleep(200 * time.Millisecond)
 

@@ -1,18 +1,15 @@
-// Package scheduler manages cron-based background sync operations.
 package scheduler
 
 import (
 	"context"
 	"fmt"
 	"log/slog"
-	"sync"
 	"time"
 
 	"github.com/mrlokans/assistant/internal/audit"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/settingsstore"
-	"github.com/robfig/cron/v3"
 )
 
 // ObsidianSyncDataSource provides data needed for Obsidian exports.
@@ -32,11 +29,7 @@ type ObsidianSyncScheduler struct {
 	settingsStore *settingsstore.SettingsStore
 	auditService  *audit.Service
 
-	cron       *cron.Cron
-	entryID    cron.EntryID
-	mu         sync.RWMutex
-	isRunning  bool
-	cancelFunc context.CancelFunc
+	cronJob
 }
 
 // NewObsidianSyncScheduler creates a new scheduler instance
@@ -46,19 +39,12 @@ func NewObsidianSyncScheduler(books ObsidianSyncDataSource, vocabulary Vocabular
 		vocabulary:    vocabulary,
 		settingsStore: settingsStore,
 		auditService:  auditService,
-		cron:          cron.New(cron.WithParser(cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow))),
+		cronJob:       newCronJob("Obsidian sync"),
 	}
 }
 
 // Start begins the scheduler if sync is enabled
-func (s *ObsidianSyncScheduler) Start(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.isRunning {
-		return nil
-	}
-
+func (s *ObsidianSyncScheduler) Start() error {
 	config := s.settingsStore.GetObsidianSyncConfig()
 
 	if !config.Enabled {
@@ -71,105 +57,18 @@ func (s *ObsidianSyncScheduler) Start(ctx context.Context) error {
 		return nil
 	}
 
-	if err := settingsstore.ValidateCronSchedule(config.Schedule); err != nil {
-		return fmt.Errorf("invalid cron schedule '%s': %w", config.Schedule, err)
-	}
-
-	entryID, err := s.cron.AddFunc(config.Schedule, func() {
-		s.runSync()
-	})
-	if err != nil {
-		return fmt.Errorf("failed to schedule sync job: %w", err)
-	}
-	s.entryID = entryID
-
-	var cancelCtx context.Context
-	cancelCtx, s.cancelFunc = context.WithCancel(ctx) //nolint:gosec // G118: cancel is stored and called in Stop
-
-	s.cron.Start()
-	s.isRunning = true
-
-	nextRun, _ := settingsstore.GetNextRunTime(config.Schedule)
-	slog.Info("Obsidian sync scheduler started",
-		"schedule", config.Schedule,
-		"description", settingsstore.GetCronDescription(config.Schedule),
-		"next_run", nextRun)
-
-	go func() {
-		<-cancelCtx.Done()
-		// Only the parent's cancellation stops us; Stop's own cancel just ends this goroutine.
-		if ctx.Err() != nil {
-			s.Stop()
-		}
-	}()
-
-	return nil
+	return s.start(config.Schedule, func(context.Context) { s.runSync() })
 }
 
-// Stop gracefully stops the scheduler
-func (s *ObsidianSyncScheduler) Stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if !s.isRunning {
-		return
-	}
-
-	ctx := s.cron.Stop()
-	<-ctx.Done()
-
-	s.isRunning = false
-	if s.cancelFunc != nil {
-		s.cancelFunc()
-		s.cancelFunc = nil
-	}
-
-	slog.Info("Obsidian sync scheduler: stopped")
-}
-
-// Reschedule updates the schedule (call after settings change)
+// Reschedule applies changed settings
 func (s *ObsidianSyncScheduler) Reschedule() error {
-	s.mu.Lock()
-	wasRunning := s.isRunning
-	s.mu.Unlock()
-
-	if wasRunning {
-		s.Stop()
-	}
-
-	return s.Start(context.Background())
+	s.Stop()
+	return s.Start()
 }
 
 // RunNow triggers an immediate sync
-func (s *ObsidianSyncScheduler) RunNow() error {
+func (s *ObsidianSyncScheduler) RunNow() {
 	go s.runSync()
-	return nil
-}
-
-// IsRunning returns whether the scheduler is active
-func (s *ObsidianSyncScheduler) IsRunning() bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.isRunning
-}
-
-// GetNextRunTime returns when the next sync will occur
-func (s *ObsidianSyncScheduler) GetNextRunTime() *time.Time {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if !s.isRunning {
-		return nil
-	}
-
-	entries := s.cron.Entries()
-	for _, entry := range entries {
-		if entry.ID == s.entryID {
-			t := entry.Next
-			return &t
-		}
-	}
-	return nil
 }
 
 // runSync performs the actual sync operation

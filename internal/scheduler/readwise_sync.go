@@ -6,14 +6,12 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/mrlokans/assistant/internal/audit"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/readwise"
 	"github.com/mrlokans/assistant/internal/settingsstore"
-	"github.com/robfig/cron/v3"
 )
 
 const readwiseSyncTimeout = 10 * time.Minute
@@ -36,13 +34,8 @@ type ReadwiseSyncScheduler struct {
 	client        *readwise.Client
 	auditService  *audit.Service
 
-	cron       *cron.Cron
-	entryID    cron.EntryID
-	mu         sync.RWMutex
-	isRunning  bool
-	isSyncing  bool
-	ctx        context.Context
-	cancelFunc context.CancelFunc
+	cronJob
+	isSyncing bool // guarded by cronJob.mu
 }
 
 // NewReadwiseSyncScheduler creates a new scheduler instance
@@ -53,22 +46,12 @@ func NewReadwiseSyncScheduler(bookSaver BookSaver, sourceLookup SourceLookup, se
 		settingsStore: settingsStore,
 		client:        client,
 		auditService:  auditService,
-		cron:          cron.New(cron.WithParser(cron.NewParser(cron.Minute | cron.Hour | cron.Dom | cron.Month | cron.Dow))),
+		cronJob:       newCronJob("Readwise sync"),
 	}
 }
 
-// Start begins the scheduler if sync is enabled.
-// Called with context.Background() from Reschedule (fresh lifecycle).
-//
-//nolint:contextcheck
-func (s *ReadwiseSyncScheduler) Start(ctx context.Context) error {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if s.isRunning {
-		return nil
-	}
-
+// Start begins the scheduler if sync is enabled
+func (s *ReadwiseSyncScheduler) Start() error {
 	config := s.settingsStore.GetReadwiseSyncConfig()
 
 	if !config.Enabled {
@@ -81,83 +64,17 @@ func (s *ReadwiseSyncScheduler) Start(ctx context.Context) error {
 		return nil
 	}
 
-	if err := settingsstore.ValidateCronSchedule(config.Schedule); err != nil {
-		return fmt.Errorf("invalid cron schedule '%s': %w", config.Schedule, err)
-	}
-
-	s.ctx, s.cancelFunc = context.WithCancel(ctx)
-
-	entryID, err := s.cron.AddFunc(config.Schedule, func() {
-		s.runSync(s.ctx)
-	})
-	if err != nil {
-		s.cancelFunc()
-		return fmt.Errorf("failed to schedule sync job: %w", err)
-	}
-	s.entryID = entryID
-
-	s.cron.Start()
-	s.isRunning = true
-
-	nextRun, _ := settingsstore.GetNextRunTime(config.Schedule)
-	slog.Info("Readwise sync scheduler started",
-		"schedule", config.Schedule,
-		"description", settingsstore.GetCronDescription(config.Schedule),
-		"next_run", nextRun)
-
-	ctx2 := s.ctx
-	go func() {
-		<-ctx2.Done()
-		s.mu.Lock()
-		// Only stop if the context still matches (not replaced by Reschedule).
-		shouldStop := s.ctx == ctx2
-		s.mu.Unlock()
-		if shouldStop {
-			s.Stop()
-		}
-	}()
-
-	return nil
+	return s.start(config.Schedule, s.runSync)
 }
 
-// Stop gracefully stops the scheduler
-func (s *ReadwiseSyncScheduler) Stop() {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	if !s.isRunning {
-		return
-	}
-
-	if s.cancelFunc != nil {
-		s.cancelFunc()
-	}
-
-	ctx := s.cron.Stop()
-	<-ctx.Done()
-
-	s.isRunning = false
-	s.ctx = nil
-	s.cancelFunc = nil
-
-	slog.Info("Readwise sync scheduler: stopped")
-}
-
-// Reschedule updates the schedule (call after settings change)
+// Reschedule applies changed settings
 func (s *ReadwiseSyncScheduler) Reschedule() error {
-	s.mu.Lock()
-	wasRunning := s.isRunning
-	s.mu.Unlock()
-
-	if wasRunning {
-		s.Stop()
-	}
-
-	return s.Start(context.Background())
+	s.Stop()
+	return s.Start()
 }
 
 // RunNow triggers an immediate sync
-func (s *ReadwiseSyncScheduler) RunNow() error {
+func (s *ReadwiseSyncScheduler) RunNow() {
 	s.mu.RLock()
 	ctx := s.ctx
 	s.mu.RUnlock()
@@ -166,14 +83,6 @@ func (s *ReadwiseSyncScheduler) RunNow() error {
 		ctx = context.Background()
 	}
 	go s.runSync(ctx)
-	return nil
-}
-
-// IsRunning returns whether the scheduler is active
-func (s *ReadwiseSyncScheduler) IsRunning() bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.isRunning
 }
 
 // IsSyncing returns whether a sync is currently in progress
@@ -181,25 +90,6 @@ func (s *ReadwiseSyncScheduler) IsSyncing() bool {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
 	return s.isSyncing
-}
-
-// GetNextRunTime returns when the next sync will occur
-func (s *ReadwiseSyncScheduler) GetNextRunTime() *time.Time {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if !s.isRunning {
-		return nil
-	}
-
-	entries := s.cron.Entries()
-	for _, entry := range entries {
-		if entry.ID == s.entryID {
-			t := entry.Next
-			return &t
-		}
-	}
-	return nil
 }
 
 // runSync performs the actual sync operation

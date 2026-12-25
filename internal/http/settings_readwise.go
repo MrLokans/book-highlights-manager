@@ -299,13 +299,7 @@ func (c *ReadwiseSyncController) SyncNow(ctx *gin.Context) {
 		return
 	}
 
-	if err := c.scheduler.RunNow(); err != nil {
-		ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Failed to start sync: " + err.Error(),
-		})
-		return
-	}
+	c.scheduler.RunNow()
 
 	ctx.HTML(http.StatusOK, "readwise-sync-result", gin.H{
 		"Success": true,

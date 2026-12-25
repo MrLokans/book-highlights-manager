@@ -180,10 +180,10 @@ func buildRouterConfig(cfg *config.Config, version string, db *database.Database
 }
 
 func startSchedulers(svc *services, oauth2Scheduler *oauth2.RefreshScheduler) context.CancelFunc {
-	if err := svc.obsidianScheduler.Start(context.Background()); err != nil {
+	if err := svc.obsidianScheduler.Start(); err != nil {
 		slog.Warn("Failed to start Obsidian sync scheduler", "error", err)
 	}
-	if err := svc.readwiseScheduler.Start(context.Background()); err != nil {
+	if err := svc.readwiseScheduler.Start(); err != nil {
 		slog.Warn("Failed to start Readwise sync scheduler", "error", err)
 	}
 

@@ -265,13 +265,7 @@ func (c *ObsidianSyncController) SyncNow(ctx *gin.Context) {
 		return
 	}
 
-	if err := c.scheduler.RunNow(); err != nil {
-		ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Failed to start sync: " + err.Error(),
-		})
-		return
-	}
+	c.scheduler.RunNow()
 
 	ctx.HTML(http.StatusOK, "obsidian-sync-result", gin.H{
 		"Success": true,
