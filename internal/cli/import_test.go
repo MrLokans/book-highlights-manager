@@ -83,3 +83,9 @@ func TestMoonReaderDropbox_ListWithoutToken(t *testing.T) {
 		assert.ErrorContains(t, cmd.Run(), "dropbox access token required")
 	}
 }
+
+func TestMoonReaderSync_RequiresBackupDir(t *testing.T) {
+	assert.ErrorContains(t, new(MoonReaderSyncCommand).ParseFlags(nil), "-backup-dir")
+	assert.NoError(t, new(MoonReaderSyncCommand).ParseFlags([]string{"-export-only"}))
+	assert.NoError(t, new(MoonReaderSyncCommand).ParseFlags([]string{"-backup-dir", "/backups"}))
+}

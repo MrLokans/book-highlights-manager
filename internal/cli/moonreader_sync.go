@@ -23,18 +23,16 @@ type MoonReaderSyncCommand struct {
 func (cmd *MoonReaderSyncCommand) ParseFlags(args []string) error {
 	fs := flag.NewFlagSet("moonreader-sync", flag.ExitOnError)
 
-	homeDir, _ := os.UserHomeDir()
-	defaultBackupDir := filepath.Join(homeDir, "syncthing", "one-plus", "moonreader", "Backup")
 	defaultOutputDir := filepath.Join(".", "markdown")
 
-	fs.StringVar(&cmd.BackupDir, "backup-dir", defaultBackupDir, "Directory containing MoonReader backup files")
+	fs.StringVar(&cmd.BackupDir, "backup-dir", "", "Directory containing MoonReader backup files (required unless -export-only)")
 	fs.StringVar(&cmd.DatabasePath, "db", config.DefaultMoonReaderDatabasePath, "Path to the local database file")
 	fs.StringVar(&cmd.OutputDir, "output", defaultOutputDir, "Output directory for markdown files")
 	fs.BoolVar(&cmd.Verbose, "verbose", false, "Enable verbose logging")
 	fs.BoolVar(&cmd.ExportOnly, "export-only", false, "Only export existing notes (skip backup import)")
 
 	fs.Usage = func() {
-		fmt.Fprintf(os.Stderr, "Usage: %s moonreader-sync [options]\n\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "Usage: %s moonreader-sync -backup-dir <path> [options]\n\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "Sync MoonReader highlights from backup files to Obsidian-compatible markdown.\n\n")
 		fmt.Fprintf(os.Stderr, "This command:\n")
 		fmt.Fprintf(os.Stderr, "  1. Finds the latest MoonReader backup (.mrpro/.mrstd)\n")
@@ -43,8 +41,8 @@ func (cmd *MoonReaderSyncCommand) ParseFlags(args []string) error {
 		fmt.Fprintf(os.Stderr, "Options:\n")
 		fs.PrintDefaults()
 		fmt.Fprintf(os.Stderr, "\nExamples:\n")
-		fmt.Fprintf(os.Stderr, "  %s moonreader-sync\n", os.Args[0])
-		fmt.Fprintf(os.Stderr, "  %s moonreader-sync -output ~/Obsidian/Highlights\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "  %s moonreader-sync -backup-dir /path/to/backups\n", os.Args[0])
+		fmt.Fprintf(os.Stderr, "  %s moonreader-sync -backup-dir /path/to/backups -output ~/Obsidian/Highlights\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s moonreader-sync -export-only\n", os.Args[0])
 		fmt.Fprintf(os.Stderr, "  %s moonreader-sync -backup-dir /path/to/backups -verbose\n", os.Args[0])
 	}
@@ -53,6 +51,9 @@ func (cmd *MoonReaderSyncCommand) ParseFlags(args []string) error {
 		return err
 	}
 
+	if cmd.BackupDir == "" && !cmd.ExportOnly {
+		return fmt.Errorf("required flag -backup-dir not provided")
+	}
 	return nil
 }
 
