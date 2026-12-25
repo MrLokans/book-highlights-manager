@@ -4,6 +4,8 @@ import (
 	"html/template"
 	"strings"
 	"testing"
+
+	"github.com/gin-gonic/gin"
 )
 
 func TestImportResultTemplateRendersEveryResultType(t *testing.T) {
@@ -18,6 +20,7 @@ func TestImportResultTemplateRendersEveryResultType(t *testing.T) {
 		{KindleImportResult{Success: true, Errors: []string{"w1"}}, []string{"Warnings:", "<li>w1</li>"}},
 		{&MoonReaderImportResult{Success: true, BooksExported: 5}, []string{"Import successful", "new highlights", "already in library", "books imported", ">5<", "books exported"}},
 		{&KindleImportResult{Error: "bad file"}, []string{"Import failed", "bad file"}},
+		{gin.H{"Success": false, "Error": "bad file"}, []string{"Import failed", "bad file"}}, // renderFailure
 	}
 	for _, c := range cases {
 		var b strings.Builder

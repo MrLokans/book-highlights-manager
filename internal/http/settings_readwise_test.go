@@ -97,16 +97,3 @@ func TestReadwiseSyncController_ResetSettings(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 }
-
-func TestReadwiseSyncController_NilStore(t *testing.T) {
-	controller := NewReadwiseSyncController(nil, nil, nil)
-
-	router := newTestRouter(t)
-	router.GET("/settings/readwise", controller.GetSettings)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/settings/readwise", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
-}

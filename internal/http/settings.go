@@ -142,10 +142,7 @@ func (c *SettingsController) DropboxCallback(ctx *gin.Context) {
 	// Check for errors
 	if errParam := ctx.Query("error"); errParam != "" {
 		errDesc := ctx.Query("error_description")
-		ctx.HTML(http.StatusBadRequest, "settings-callback", gin.H{
-			"Success": false,
-			"Error":   fmt.Sprintf("%s: %s", errParam, errDesc),
-		})
+		renderFailure(ctx, http.StatusBadRequest, "settings-callback", fmt.Sprintf("%s: %s", errParam, errDesc))
 		return
 	}
 
@@ -153,10 +150,7 @@ func (c *SettingsController) DropboxCallback(ctx *gin.Context) {
 	code := ctx.Query("code")
 
 	if state == "" || code == "" {
-		ctx.HTML(http.StatusBadRequest, "settings-callback", gin.H{
-			"Success": false,
-			"Error":   "Missing state or authorization code",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "settings-callback", "Missing state or authorization code")
 		return
 	}
 
@@ -164,28 +158,19 @@ func (c *SettingsController) DropboxCallback(ctx *gin.Context) {
 	setDropboxFlowCookie(ctx, "", -1)
 	flow, ok := readDropboxFlow(ctx)
 	if !ok || subtle.ConstantTimeCompare([]byte(flow.Get("state")), []byte(state)) != 1 {
-		ctx.HTML(http.StatusBadRequest, "settings-callback", gin.H{
-			"Success": false,
-			"Error":   "Invalid or expired state. Please try again.",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "settings-callback", "Invalid or expired state. Please try again.")
 		return
 	}
 
 	if c.tokenStore == nil {
-		ctx.HTML(http.StatusInternalServerError, "settings-callback", gin.H{
-			"Success": false,
-			"Error":   "Token store not configured",
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "settings-callback", "Token store not configured")
 		return
 	}
 
 	// State was already matched against the flow cookie above.
 	result, err := c.dropboxFlow.CompleteWebFlow(ctx.Request.Context(), code, flow.Get("verifier"), flow.Get("redirect"), "", "")
 	if err != nil {
-		ctx.HTML(http.StatusBadRequest, "settings-callback", gin.H{
-			"Success": false,
-			"Error":   err.Error(),
-		})
+		renderFailure(ctx, http.StatusBadRequest, "settings-callback", err.Error())
 		return
 	}
 
@@ -261,19 +246,13 @@ type MoonReaderImportResult struct {
 func (c *SettingsController) ImportMoonReaderBackup(ctx *gin.Context) {
 	store := c.tokenStore
 	if store == nil {
-		ctx.HTML(http.StatusInternalServerError, "import-result", &MoonReaderImportResult{
-			Success: false,
-			Error:   "Token store not configured",
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "import-result", "Token store not configured")
 		return
 	}
 
 	token, err := store.GetTokenByProvider(entities.OAuthProviderDropbox)
 	if err != nil || token == nil {
-		ctx.HTML(http.StatusBadRequest, "import-result", &MoonReaderImportResult{
-			Success: false,
-			Error:   "Dropbox not connected. Please connect Dropbox first.",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "import-result", "Dropbox not connected. Please connect Dropbox first.")
 		return
 	}
 
@@ -286,20 +265,14 @@ func (c *SettingsController) ImportMoonReaderBackup(ctx *gin.Context) {
 
 	dbPath, _, cleanup, err := moonreader.ExtractLatestDropboxBackup(ctx.Request.Context(), client, c.MoonReaderDropboxPath)
 	if err != nil {
-		ctx.HTML(http.StatusInternalServerError, "import-result", &MoonReaderImportResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to download backup from Dropbox: %v", err),
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "import-result", fmt.Sprintf("Failed to download backup from Dropbox: %v", err))
 		return
 	}
 	defer cleanup()
 
 	notes, err := moonreader.NewBackupDBReader(dbPath).GetNotes()
 	if err != nil {
-		ctx.HTML(http.StatusInternalServerError, "import-result", &MoonReaderImportResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to read notes from backup: %v", err),
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "import-result", fmt.Sprintf("Failed to read notes from backup: %v", err))
 		return
 	}
 
@@ -311,10 +284,7 @@ func (c *SettingsController) ImportMoonReaderBackup(ctx *gin.Context) {
 
 	exportResult, err := importBooks(ctx, c.exporter, c.auditService, "moonreader", "Moon+ Reader (Dropbox)", books)
 	if err != nil {
-		ctx.HTML(http.StatusInternalServerError, "import-result", &MoonReaderImportResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to import: %v", err),
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "import-result", fmt.Sprintf("Failed to import: %v", err))
 		return
 	}
 

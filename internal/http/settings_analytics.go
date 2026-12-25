@@ -157,10 +157,7 @@ func (c *AnalyticsSettingsController) respondError(ctx *gin.Context, errMsg stri
 		return
 	}
 
-	ctx.HTML(http.StatusBadRequest, "analytics-result", gin.H{
-		"Success": false,
-		"Error":   errMsg,
-	})
+	renderFailure(ctx, http.StatusBadRequest, "analytics-result", errMsg)
 }
 
 func (c *AnalyticsSettingsController) respondSuccess(ctx *gin.Context) {

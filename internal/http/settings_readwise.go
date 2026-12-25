@@ -43,11 +43,6 @@ type ReadwiseSyncSettingsResponse struct {
 
 // GetSettings returns current Readwise sync settings
 func (c *ReadwiseSyncController) GetSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Settings store not available"})
-		return
-	}
-
 	config := c.settingsStore.GetReadwiseSyncConfigInfo()
 	status := c.settingsStore.GetReadwiseSyncStatus()
 
@@ -93,30 +88,16 @@ type UpdateReadwiseSettingsRequest struct {
 
 // UpdateSettings saves Readwise sync settings
 func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Settings store not available",
-		})
-		return
-	}
-
 	var req UpdateReadwiseSettingsRequest
 	if err := ctx.ShouldBind(&req); err != nil {
-		ctx.HTML(http.StatusBadRequest, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Invalid request: " + err.Error(),
-		})
+		renderFailure(ctx, http.StatusBadRequest, "readwise-sync-result", "Invalid request: "+err.Error())
 		return
 	}
 
 	// Save token if provided
 	if req.Token != "" {
 		if err := c.settingsStore.SetReadwiseSyncToken(req.Token); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save token: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Failed to save token: "+err.Error())
 			return
 		}
 	}
@@ -124,17 +105,11 @@ func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
 	// Validate and save schedule if provided
 	if req.Schedule != "" {
 		if err := settingsstore.ValidateCronSchedule(req.Schedule); err != nil {
-			ctx.HTML(http.StatusBadRequest, "readwise-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Invalid cron schedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusBadRequest, "readwise-sync-result", "Invalid cron schedule: "+err.Error())
 			return
 		}
 		if err := c.settingsStore.SetReadwiseSyncSchedule(req.Schedule); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save schedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Failed to save schedule: "+err.Error())
 			return
 		}
 	}
@@ -144,10 +119,7 @@ func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
 	}
 	if req.Enabled != nil {
 		if err := c.settingsStore.SetReadwiseSyncEnabled(*req.Enabled); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save enabled state: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Failed to save enabled state: "+err.Error())
 			return
 		}
 	}
@@ -155,10 +127,7 @@ func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
 	// Reschedule the sync job if scheduler is available
 	if c.scheduler != nil {
 		if err := c.scheduler.Reschedule(); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Settings saved but failed to reschedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Settings saved but failed to reschedule: "+err.Error())
 			return
 		}
 	}
@@ -173,19 +142,8 @@ func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
 
 // ResetSettings clears database overrides, reverting to env/defaults
 func (c *ReadwiseSyncController) ResetSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Settings store not available",
-		})
-		return
-	}
-
 	if err := c.settingsStore.ClearReadwiseSyncSettings(); err != nil {
-		ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Failed to reset settings: " + err.Error(),
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Failed to reset settings: "+err.Error())
 		return
 	}
 
@@ -275,29 +233,20 @@ func (c *ReadwiseSyncController) ValidateToken(ctx *gin.Context) {
 // SyncNow triggers an immediate sync
 func (c *ReadwiseSyncController) SyncNow(ctx *gin.Context) {
 	if c.scheduler == nil {
-		ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Scheduler not available",
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "readwise-sync-result", "Scheduler not available")
 		return
 	}
 
 	// Check if token is configured
 	config := c.settingsStore.GetReadwiseSyncConfig()
 	if config.Token == "" {
-		ctx.HTML(http.StatusBadRequest, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Readwise token not configured. Please configure it first.",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "readwise-sync-result", "Readwise token not configured. Please configure it first.")
 		return
 	}
 
 	// Check if already syncing
 	if c.scheduler.IsSyncing() {
-		ctx.HTML(http.StatusConflict, "readwise-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Sync already in progress",
-		})
+		renderFailure(ctx, http.StatusConflict, "readwise-sync-result", "Sync already in progress")
 		return
 	}
 

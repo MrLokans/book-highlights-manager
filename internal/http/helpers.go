@@ -161,6 +161,11 @@ func respondHTMXOrJSON(c *gin.Context, template string, data any) {
 	c.JSON(http.StatusOK, data)
 }
 
+// renderFailure renders a result fragment that shows message as an error.
+func renderFailure(c *gin.Context, status int, template, message string) {
+	c.HTML(status, template, gin.H{"Success": false, "Error": message})
+}
+
 // --- Page Rendering ---
 
 // RenderPage renders an HTML template with automatic injection of common context

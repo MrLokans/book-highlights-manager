@@ -145,16 +145,3 @@ func TestObsidianSyncController_ValidateDirectory(t *testing.T) {
 		assert.Equal(t, http.StatusOK, w.Code) // Returns 200 with error in response body
 	})
 }
-
-func TestObsidianSyncController_NilStore(t *testing.T) {
-	controller := NewObsidianSyncController(nil, nil)
-
-	router := newTestRouter(t)
-	router.GET("/settings/obsidian", controller.GetSettings)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/settings/obsidian", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
-}

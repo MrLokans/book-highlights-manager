@@ -46,11 +46,6 @@ type SchedulePreset struct {
 
 // GetSettings returns current Obsidian sync settings
 func (c *ObsidianSyncController) GetSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.JSON(http.StatusInternalServerError, gin.H{"error": "Settings store not available"})
-		return
-	}
-
 	config := c.settingsStore.GetObsidianSyncConfigInfo()
 	status := c.settingsStore.GetObsidianSyncStatus()
 
@@ -100,20 +95,9 @@ type UpdateSettingsRequest struct {
 
 // UpdateSettings saves Obsidian sync settings
 func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Settings store not available",
-		})
-		return
-	}
-
 	var req UpdateSettingsRequest
 	if err := ctx.ShouldBind(&req); err != nil {
-		ctx.HTML(http.StatusBadRequest, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Invalid request: " + err.Error(),
-		})
+		renderFailure(ctx, http.StatusBadRequest, "obsidian-sync-result", "Invalid request: "+err.Error())
 		return
 	}
 
@@ -121,17 +105,11 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 	if req.ExportDir != "" {
 		validatedPath, err := validateExportDirectory(req.ExportDir)
 		if err != nil {
-			ctx.HTML(http.StatusBadRequest, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Invalid export directory: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusBadRequest, "obsidian-sync-result", "Invalid export directory: "+err.Error())
 			return
 		}
 		if err := c.settingsStore.SetObsidianSyncExportDir(validatedPath); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save export directory: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Failed to save export directory: "+err.Error())
 			return
 		}
 	}
@@ -139,17 +117,11 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 	// Validate and save schedule if provided
 	if req.Schedule != "" {
 		if err := settingsstore.ValidateCronSchedule(req.Schedule); err != nil {
-			ctx.HTML(http.StatusBadRequest, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Invalid cron schedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusBadRequest, "obsidian-sync-result", "Invalid cron schedule: "+err.Error())
 			return
 		}
 		if err := c.settingsStore.SetObsidianSyncSchedule(req.Schedule); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save schedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Failed to save schedule: "+err.Error())
 			return
 		}
 	}
@@ -159,10 +131,7 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 	}
 	if req.Enabled != nil {
 		if err := c.settingsStore.SetObsidianSyncEnabled(*req.Enabled); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Failed to save enabled state: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Failed to save enabled state: "+err.Error())
 			return
 		}
 	}
@@ -170,10 +139,7 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 	// Reschedule the sync job if scheduler is available
 	if c.scheduler != nil {
 		if err := c.scheduler.Reschedule(); err != nil {
-			ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-				"Success": false,
-				"Error":   "Settings saved but failed to reschedule: " + err.Error(),
-			})
+			renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Settings saved but failed to reschedule: "+err.Error())
 			return
 		}
 	}
@@ -188,19 +154,8 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 
 // ResetSettings clears database overrides, reverting to env/defaults
 func (c *ObsidianSyncController) ResetSettings(ctx *gin.Context) {
-	if c.settingsStore == nil {
-		ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Settings store not available",
-		})
-		return
-	}
-
 	if err := c.settingsStore.ClearObsidianSyncSettings(); err != nil {
-		ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Failed to reset settings: " + err.Error(),
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Failed to reset settings: "+err.Error())
 		return
 	}
 
@@ -260,20 +215,14 @@ func (c *ObsidianSyncController) ValidateDirectory(ctx *gin.Context) {
 // SyncNow triggers an immediate sync
 func (c *ObsidianSyncController) SyncNow(ctx *gin.Context) {
 	if c.scheduler == nil {
-		ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Scheduler not available",
-		})
+		renderFailure(ctx, http.StatusInternalServerError, "obsidian-sync-result", "Scheduler not available")
 		return
 	}
 
 	// Check if export directory is configured
 	config := c.settingsStore.GetObsidianSyncConfig()
 	if config.ExportDir == "" {
-		ctx.HTML(http.StatusBadRequest, "obsidian-sync-result", gin.H{
-			"Success": false,
-			"Error":   "Export directory not configured. Please configure it first.",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "obsidian-sync-result", "Export directory not configured. Please configure it first.")
 		return
 	}
 

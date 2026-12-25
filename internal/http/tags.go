@@ -282,10 +282,7 @@ func (tc *TagsController) TagSuggest(c *gin.Context) {
 func (tc *TagsController) CleanupOrphanTags(c *gin.Context) {
 	if tc.taskClient == nil {
 		if isHTMXRequest(c) {
-			c.HTML(http.StatusOK, "tags-cleanup-result", gin.H{
-				"Success": false,
-				"Error":   "task queue is not enabled",
-			})
+			renderFailure(c, http.StatusOK, "tags-cleanup-result", "task queue is not enabled")
 			return
 		}
 		respondError(c, http.StatusServiceUnavailable, "task queue is not enabled")
@@ -297,10 +294,7 @@ func (tc *TagsController) CleanupOrphanTags(c *gin.Context) {
 	if err != nil {
 		slog.Error("Failed to enqueue cleanup task", "error", err)
 		if isHTMXRequest(c) {
-			c.HTML(http.StatusOK, "tags-cleanup-result", gin.H{
-				"Success": false,
-				"Error":   "failed to start cleanup task",
-			})
+			renderFailure(c, http.StatusOK, "tags-cleanup-result", "failed to start cleanup task")
 			return
 		}
 		respondInternalError(c, err, "enqueue cleanup task")

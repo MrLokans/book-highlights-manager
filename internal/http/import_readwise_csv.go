@@ -58,10 +58,7 @@ type readwiseCSVRow struct {
 func (c *ReadwiseCSVImportController) Import(ctx *gin.Context) {
 	file, _, err := ctx.Request.FormFile("csv_file")
 	if err != nil {
-		ctx.HTML(http.StatusBadRequest, "import-result", &ReadwiseCSVImportResult{
-			Success: false,
-			Error:   "No CSV file provided",
-		})
+		renderFailure(ctx, http.StatusBadRequest, "import-result", "No CSV file provided")
 		return
 	}
 	defer file.Close()
@@ -69,10 +66,7 @@ func (c *ReadwiseCSVImportController) Import(ctx *gin.Context) {
 	// Parse CSV
 	rows, parseErrors, err := parseReadwiseCSV(file)
 	if err != nil {
-		ctx.HTML(http.StatusBadRequest, "import-result", &ReadwiseCSVImportResult{
-			Success: false,
-			Error:   fmt.Sprintf("Failed to parse CSV: %v", err),
-		})
+		renderFailure(ctx, http.StatusBadRequest, "import-result", fmt.Sprintf("Failed to parse CSV: %v", err))
 		return
 	}
 

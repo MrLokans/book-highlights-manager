@@ -47,10 +47,7 @@ func (pc *ProfileController) ProfilePage(c *gin.Context) {
 func (pc *ProfileController) ChangePassword(c *gin.Context) {
 	userID := auth.GetUserID(c)
 	if userID == 0 {
-		c.HTML(http.StatusUnauthorized, "password-result", gin.H{
-			"Success": false,
-			"Error":   "Not authenticated",
-		})
+		renderFailure(c, http.StatusUnauthorized, "password-result", "Not authenticated")
 		return
 	}
 
@@ -59,18 +56,12 @@ func (pc *ProfileController) ChangePassword(c *gin.Context) {
 	confirmPassword := c.PostForm("confirm_password")
 
 	if newPassword != confirmPassword {
-		c.HTML(http.StatusBadRequest, "password-result", gin.H{
-			"Success": false,
-			"Error":   "New passwords do not match",
-		})
+		renderFailure(c, http.StatusBadRequest, "password-result", "New passwords do not match")
 		return
 	}
 
 	if len(newPassword) < 8 {
-		c.HTML(http.StatusBadRequest, "password-result", gin.H{
-			"Success": false,
-			"Error":   "Password must be at least 8 characters",
-		})
+		renderFailure(c, http.StatusBadRequest, "password-result", "Password must be at least 8 characters")
 		return
 	}
 
@@ -80,10 +71,7 @@ func (pc *ProfileController) ChangePassword(c *gin.Context) {
 		if err == auth.ErrInvalidPassword {
 			errMsg = "Current password is incorrect"
 		}
-		c.HTML(http.StatusBadRequest, "password-result", gin.H{
-			"Success": false,
-			"Error":   errMsg,
-		})
+		renderFailure(c, http.StatusBadRequest, "password-result", errMsg)
 		return
 	}
 
