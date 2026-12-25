@@ -8,7 +8,11 @@ export async function navigateToBook(page: Page, bookTitle: string): Promise<voi
   await page.waitForURL(/\/ui\/books\/\d+/);
 }
 
-/** Wait for the HTMX search response to complete. */
-export async function waitForSearchResponse(page: Page): Promise<Response> {
-  return page.waitForResponse(resp => resp.url().includes('/ui/books/search'));
+/** Run an action that triggers an HTMX search, and wait for its response. Listens first, so a fast answer isn't missed. */
+export async function waitForSearchResponse(page: Page, action: () => Promise<unknown>): Promise<Response> {
+  const [response] = await Promise.all([
+    page.waitForResponse(resp => resp.url().includes('/ui/books/search')),
+    action(),
+  ]);
+  return response;
 }

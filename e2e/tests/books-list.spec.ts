@@ -14,11 +14,13 @@ test.describe('Books List', () => {
 
   test('sorting by title changes order', async ({ authedPage }) => {
     await authedPage.goto('/');
-    await authedPage.selectOption(Sel.sortSelect, 'title_asc');
-    await waitForSearchResponse(authedPage);
-    const titles = await authedPage.locator(Sel.bookTitle).allTextContents();
-    const sorted = [...titles].sort((a, b) => a.localeCompare(b));
-    expect(titles).toEqual(sorted);
+    await waitForSearchResponse(authedPage, () => authedPage.selectOption(Sel.sortSelect, 'title_asc'));
+    // The response arrives before HTMX swaps it in
+    await expect(async () => {
+      const titles = await authedPage.locator(Sel.bookTitle).allTextContents();
+      expect(titles).toHaveLength(SEED.totalBooks);
+      expect(titles).toEqual([...titles].sort((a, b) => a.localeCompare(b)));
+    }).toPass({ timeout: 5_000 });
   });
 
   test('pagination works', async ({ authedPage }) => {

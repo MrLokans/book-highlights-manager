@@ -14,8 +14,8 @@ test.describe('Tags', () => {
     await expect(authedPage.locator(Sel.bookCard)).toHaveCount(SEED.totalBooks);
     const tagChip = authedPage.locator(Sel.tagFilterChip, { hasText: /^fiction$/ });
     await expect(tagChip).toBeVisible();
-    await tagChip.click();
-    await waitForSearchResponse(authedPage);
+    await waitForSearchResponse(authedPage, () => tagChip.click());
+    await expect(authedPage.locator(Sel.bookCard)).not.toHaveCount(SEED.totalBooks);
     const filteredCount = await authedPage.locator(Sel.bookCard).count();
     expect(filteredCount).toBeLessThan(SEED.totalBooks);
     expect(filteredCount).toBeGreaterThan(0);
