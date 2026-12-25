@@ -1,6 +1,8 @@
 package http
 
 import (
+	"strings"
+
 	"github.com/gin-gonic/gin"
 	"github.com/mrlokans/assistant/internal/audit"
 	"github.com/mrlokans/assistant/internal/auth"
@@ -89,7 +91,7 @@ func (dc *DeleteController) deleteHighlight(c *gin.Context, del func(uint) error
 		text, bookID = highlight.Text, highlight.BookID
 	}
 	if len(text) > 50 {
-		text = text[:50] + "..."
+		text = strings.ToValidUTF8(text[:50], "") + "..." // drops a letter cut in half
 	}
 
 	if err := del(id); err != nil {

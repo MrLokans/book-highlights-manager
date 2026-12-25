@@ -24,7 +24,8 @@ import (
 func TestTagFavouriteDeleteHandlers_Output(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	longText := strings.Repeat("x", 60)
+	longText := "a" + strings.Repeat("ж", 60) // byte 50 falls inside a letter
+	shortText := "a" + strings.Repeat("ж", 24) + "..."
 	tests := []struct {
 		name, method, path, body string
 		htmx                     bool
@@ -53,9 +54,9 @@ func TestTagFavouriteDeleteHandlers_Output(t *testing.T) {
 		{"delete book permanently", "DELETE", "/api/books/1/permanent", "", false, []string{`{"Message":"Book permanently deleted","Type":"book"}`},
 			&entities.AuditEvent{Action: "book_delete_permanent", Description: "Deleted book: Title"}},
 		{"delete highlight", "DELETE", "/api/highlights/1", "", false, []string{`{"BookID":1,"Message":"Highlight deleted","Type":"highlight"}`},
-			&entities.AuditEvent{Action: "highlight_delete", Description: "Deleted highlight: " + longText[:50] + "..."}},
+			&entities.AuditEvent{Action: "highlight_delete", Description: "Deleted highlight: " + shortText}},
 		{"delete highlight permanently", "DELETE", "/api/highlights/1/permanent", "", false, []string{`{"BookID":1,"Message":"Highlight permanently deleted","Type":"highlight"}`},
-			&entities.AuditEvent{Action: "highlight_delete_permanent", Description: "Deleted highlight: " + longText[:50] + "..."}},
+			&entities.AuditEvent{Action: "highlight_delete_permanent", Description: "Deleted highlight: " + shortText}},
 	}
 
 	for _, tt := range tests {

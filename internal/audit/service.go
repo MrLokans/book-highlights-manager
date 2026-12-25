@@ -4,6 +4,7 @@ package audit
 import (
 	"encoding/json"
 	"log/slog"
+	"strings"
 
 	"github.com/mrlokans/assistant/internal/database/audit"
 	"github.com/mrlokans/assistant/internal/entities"
@@ -132,5 +133,5 @@ func truncate(s string, maxLen int) string {
 	if len(s) <= maxLen {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	return strings.ToValidUTF8(s[:maxLen-3], "") + "..." // drops a letter cut in half
 }

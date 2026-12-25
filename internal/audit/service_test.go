@@ -171,3 +171,8 @@ func TestTruncate(t *testing.T) {
 		assert.Equal(t, tc.expected, result)
 	}
 }
+
+func TestTruncate_KeepsWholeLetters(t *testing.T) {
+	assert.Equal(t, "жж...", truncate("жжжжжж", 8))
+	assert.Equal(t, "short", truncate("short", 8))
+}
