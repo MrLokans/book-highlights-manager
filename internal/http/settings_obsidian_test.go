@@ -126,7 +126,7 @@ func TestObsidianSyncController_ValidateDirectory(t *testing.T) {
 	router.POST("/settings/obsidian/validate-directory", controller.ValidateDirectory)
 
 	t.Run("valid directory", func(t *testing.T) {
-		form := url.Values{"path": {t.TempDir()}}
+		form := url.Values{"export_dir": {t.TempDir()}}
 		w := httptest.NewRecorder()
 		req, _ := http.NewRequest("POST", "/settings/obsidian/validate-directory", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
@@ -136,7 +136,7 @@ func TestObsidianSyncController_ValidateDirectory(t *testing.T) {
 	})
 
 	t.Run("nonexistent directory", func(t *testing.T) {
-		form := url.Values{"path": {"/nonexistent/path/abc123"}}
+		form := url.Values{"export_dir": {"/nonexistent/path/abc123"}}
 		w := httptest.NewRecorder()
 		req, _ := http.NewRequest("POST", "/settings/obsidian/validate-directory", strings.NewReader(form.Encode()))
 		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")

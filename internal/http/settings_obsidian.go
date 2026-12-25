@@ -154,7 +154,9 @@ func (c *ObsidianSyncController) UpdateSettings(ctx *gin.Context) {
 		}
 	}
 
-	// Save enabled state if provided
+	if req.Enabled == nil && isFormPost(ctx) {
+		req.Enabled = new(bool)
+	}
 	if req.Enabled != nil {
 		if err := c.settingsStore.SetObsidianSyncEnabled(*req.Enabled); err != nil {
 			ctx.HTML(http.StatusInternalServerError, "obsidian-sync-result", gin.H{
@@ -216,14 +218,23 @@ func (c *ObsidianSyncController) ResetSettings(ctx *gin.Context) {
 
 // ValidateDirectoryRequest is the request body for validating a directory
 type ValidateDirectoryRequest struct {
-	Path string `form:"path" json:"path"`
+	Path string `form:"export_dir" json:"path"`
 }
 
 // ValidateDirectory validates an export directory path
 func (c *ObsidianSyncController) ValidateDirectory(ctx *gin.Context) {
+	// htmx (the settings page) gets the rendered message; API callers get JSON.
+	respond := func(status int, data gin.H) {
+		if isHTMXRequest(ctx) {
+			ctx.HTML(status, "validation-result", data)
+			return
+		}
+		ctx.JSON(status, data)
+	}
+
 	var req ValidateDirectoryRequest
 	if err := ctx.ShouldBind(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, gin.H{
+		respond(http.StatusBadRequest, gin.H{
 			"valid": false,
 			"error": "Invalid request",
 		})
@@ -232,16 +243,17 @@ func (c *ObsidianSyncController) ValidateDirectory(ctx *gin.Context) {
 
 	validatedPath, err := validateExportDirectory(req.Path)
 	if err != nil {
-		ctx.JSON(http.StatusOK, gin.H{
+		respond(http.StatusOK, gin.H{
 			"valid": false,
 			"error": err.Error(),
 		})
 		return
 	}
 
-	ctx.JSON(http.StatusOK, gin.H{
-		"valid": true,
-		"path":  validatedPath,
+	respond(http.StatusOK, gin.H{
+		"valid":   true,
+		"message": "Folder is writable",
+		"path":    validatedPath,
 	})
 }
 

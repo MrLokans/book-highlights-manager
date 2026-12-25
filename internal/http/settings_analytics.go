@@ -1,6 +1,7 @@
 package http
 
 import (
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -87,7 +88,14 @@ func (c *AnalyticsSettingsController) SaveAnalyticsSettings(ctx *gin.Context) {
 		return
 	}
 
-	// Save enabled state if provided
+	formPost := isFormPost(ctx)
+	if formPost {
+		// One "extensions" field per ticked checkbox.
+		req.Extensions = strings.Join(ctx.PostFormArray("extensions"), ",")
+		if req.Enabled == nil {
+			req.Enabled = new(bool)
+		}
+	}
 	if req.Enabled != nil {
 		if err := c.store.SetEnabled(*req.Enabled); err != nil {
 			c.respondError(ctx, "Failed to save enabled state: "+err.Error())
@@ -113,17 +121,9 @@ func (c *AnalyticsSettingsController) SaveAnalyticsSettings(ctx *gin.Context) {
 		}
 	}
 
-	// Save extensions if provided
-	if req.Extensions != "" {
-		extensions := parseExtensionsList(req.Extensions)
-		// Validate extensions
-		for _, ext := range extensions {
-			if !analytics.IsValidExtension(ext) {
-				c.respondError(ctx, "Invalid extension: "+ext)
-				return
-			}
-		}
-		if err := c.store.SetExtensions(extensions); err != nil {
+	// Save extensions if provided; a form without any means all were unticked
+	if req.Extensions != "" || formPost {
+		if err := c.saveExtensions(req.Extensions); err != nil {
 			c.respondError(ctx, "Failed to save extensions: "+err.Error())
 			return
 		}
@@ -131,6 +131,16 @@ func (c *AnalyticsSettingsController) SaveAnalyticsSettings(ctx *gin.Context) {
 
 	// Return updated settings
 	c.respondSuccess(ctx)
+}
+
+func (c *AnalyticsSettingsController) saveExtensions(list string) error {
+	extensions := parseExtensionsList(list)
+	for _, ext := range extensions {
+		if !analytics.IsValidExtension(ext) {
+			return fmt.Errorf("invalid extension %q", ext)
+		}
+	}
+	return c.store.SetExtensions(extensions)
 }
 
 // ClearAnalyticsSettings removes all database settings, reverting to environment/defaults

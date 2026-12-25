@@ -29,7 +29,7 @@
                 <legend>Script extensions</legend>
                 <div class="checkbox-grid">
                     {{ range $ext := .ValidExtensions }}
-                    <label class="checkbox-label"><input type="checkbox" name="ext_{{ $ext }}" value="{{ $ext }}" {{ range $.Settings.Extensions }}{{ if eq . $ext }}checked{{ end }}{{ end }}><span><code>{{ $ext }}</code></span></label>
+                    <label class="checkbox-label"><input type="checkbox" name="extensions" value="{{ $ext }}" {{ range $.Settings.Extensions }}{{ if eq . $ext }}checked{{ end }}{{ end }}><span><code>{{ $ext }}</code></span></label>
                     {{ end }}
                 </div>
                 <small class="form-help"><a href="https://plausible.io/docs/script-extensions" target="_blank" rel="noopener">What the extensions do</a></small>

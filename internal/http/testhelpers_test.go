@@ -36,7 +36,7 @@ var allTemplateNames = []string{
 	"enrichment-result",
 	"metadata-sync-started",
 	"metadata-sync-status",
-	"readwise-token-validation",
+	"validation-result",
 	"task-run-result",
 	"error",
 	"favourite-button",

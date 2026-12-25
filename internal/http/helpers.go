@@ -176,6 +176,12 @@ func parseQueryID(c *gin.Context, paramName string) (uint, bool) {
 	return uint(id), true
 }
 
+// isFormPost reports whether the body is an HTML form rather than JSON.
+// Browsers leave unticked checkboxes out of a form, so there a missing field means "off".
+func isFormPost(c *gin.Context) bool {
+	return c.ContentType() == gin.MIMEPOSTForm || c.ContentType() == gin.MIMEMultipartPOSTForm
+}
+
 // --- HTMX Support ---
 
 // isHTMXRequest returns true if the request is an HTMX request.

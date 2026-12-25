@@ -139,7 +139,9 @@ func (c *ReadwiseSyncController) UpdateSettings(ctx *gin.Context) {
 		}
 	}
 
-	// Save enabled state if provided
+	if req.Enabled == nil && isFormPost(ctx) {
+		req.Enabled = new(bool)
+	}
 	if req.Enabled != nil {
 		if err := c.settingsStore.SetReadwiseSyncEnabled(*req.Enabled); err != nil {
 			ctx.HTML(http.StatusInternalServerError, "readwise-sync-result", gin.H{
@@ -209,7 +211,7 @@ func (c *ReadwiseSyncController) ValidateToken(ctx *gin.Context) {
 	// htmx (the settings page) gets the rendered message; API callers get JSON.
 	respond := func(status int, data gin.H) {
 		if isHTMXRequest(ctx) {
-			ctx.HTML(status, "readwise-token-validation", data)
+			ctx.HTML(status, "validation-result", data)
 			return
 		}
 		ctx.JSON(status, data)

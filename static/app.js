@@ -30,6 +30,14 @@ document.addEventListener('htmx:configRequest', (e) => {
   if (token && e.detail.verb !== 'get') e.detail.headers['X-CSRF-Token'] = token;
 });
 
+// htmx drops 4xx/5xx responses by default; show the ones that are rendered error fragments.
+document.addEventListener('htmx:beforeSwap', (e) => {
+  const xhr = e.detail.xhr;
+  const isHtml = (xhr.getResponseHeader('Content-Type') || '').startsWith('text/html');
+  const body = xhr.responseText.trim();
+  if (xhr.status >= 400 && isHtml && body && !/^<!doctype/i.test(body)) e.detail.shouldSwap = true;
+});
+
 // Run after an htmx response for elements with data-redirect, e.g. deleting the open book.
 document.addEventListener('htmx:afterRequest', (e) => {
   const target = e.detail.elt.dataset.redirect;
