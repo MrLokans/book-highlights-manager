@@ -80,7 +80,7 @@ jobs:
         run: go build ./...
 
       - name: Run golangci-lint
-        uses: golangci/golangci-lint-action@v10
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           # Keep in sync with GOLANGCI_LINT_VERSION in Makefile
           version: v2.16.0
