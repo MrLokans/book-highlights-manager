@@ -10,7 +10,6 @@ import (
 	"os"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -22,10 +21,6 @@ import (
 type testTokenSource struct{}
 
 func (testTokenSource) Token(_ context.Context) (string, error) { return "test-token", nil }
-func (testTokenSource) ForceRefresh(_ context.Context) error    { return nil }
-func (testTokenSource) IsValid() bool                           { return true }
-func (testTokenSource) ExpiresAt() *time.Time                   { return nil }
-func (testTokenSource) AccountID() string                       { return "test-account" }
 
 func backupZip(t *testing.T, dbContent string) []byte {
 	t.Helper()

@@ -163,7 +163,7 @@ func (cmd *MoonReaderDropboxCommand) Run() error {
 func (cmd *MoonReaderDropboxCommand) getTokenSource() (oauth2.TokenSource, error) {
 	// Priority 1: Direct token from flag or environment
 	if cmd.DropboxToken != "" {
-		return oauth2.NewStaticTokenSource(cmd.DropboxToken, ""), nil
+		return oauth2.StaticTokenSource(cmd.DropboxToken), nil
 	}
 
 	// Priority 2: Token from encrypted store with auto-refresh
@@ -192,7 +192,7 @@ func (cmd *MoonReaderDropboxCommand) getTokenSource() (oauth2.TokenSource, error
 	if appKey == "" {
 		// Token refresh won't work without app key, but we can still use the token
 		fmt.Println("Warning: DROPBOX_APP_KEY not set, automatic token refresh disabled")
-		return oauth2.NewStaticTokenSource(token.AccessToken, token.AccountID), nil
+		return oauth2.StaticTokenSource(token.AccessToken), nil
 	}
 
 	// Create provider and token source with auto-refresh

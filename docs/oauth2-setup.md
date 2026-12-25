@@ -203,7 +203,7 @@ The OAuth2 system is designed to be extensible. To add support for a new provide
 
 1. Create a new provider in `internal/oauth2/providers/`
 2. Implement the `oauth2.Provider` interface
-3. Register the provider in the registry
+3. Start a refresh scheduler for it in `initOAuth2` (`internal/entrypoint/entrypoint.go`)
 4. Create a new storage client in `internal/storage/providers/`
 
 See `internal/oauth2/providers/dropbox.go` for a reference implementation.

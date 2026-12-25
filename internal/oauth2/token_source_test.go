@@ -5,103 +5,40 @@ import (
 	"testing"
 	"time"
 
+	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-// --- StaticTokenSource ---
-
 func TestStaticTokenSource_Token(t *testing.T) {
-	ts := NewStaticTokenSource("my-access-token", "acct-1")
-	tok, err := ts.Token(context.Background())
+	tok, err := StaticTokenSource("my-access-token").Token(context.Background())
 	require.NoError(t, err)
 	assert.Equal(t, "my-access-token", tok)
 }
 
-func TestStaticTokenSource_AccountID(t *testing.T) {
-	ts := NewStaticTokenSource("tok", "acct-42")
-	assert.Equal(t, "acct-42", ts.AccountID())
-}
+func TestStoredTokenSource_Token(t *testing.T) {
+	store := newTestStore(t, "expired")
+	ctx := context.Background()
 
-func TestStaticTokenSource_IsValid_True(t *testing.T) {
-	ts := NewStaticTokenSource("tok", "acct")
-	assert.True(t, ts.IsValid())
-}
+	tok, err := NewStoredTokenSource(refreshProvider{}, store, "expired").Token(ctx)
+	require.NoError(t, err)
+	assert.Equal(t, "new", tok, "an expired token is refreshed on use")
 
-func TestStaticTokenSource_IsValid_Empty(t *testing.T) {
-	ts := NewStaticTokenSource("", "acct")
-	assert.False(t, ts.IsValid())
-}
+	stored, err := store.GetToken(entities.OAuthProviderDropbox, "expired")
+	require.NoError(t, err)
+	assert.Equal(t, "new", stored.AccessToken)
 
-func TestStaticTokenSource_ExpiresAt_Nil(t *testing.T) {
-	ts := NewStaticTokenSource("tok", "acct")
-	assert.Nil(t, ts.ExpiresAt())
-}
-
-func TestStaticTokenSource_ForceRefresh_Error(t *testing.T) {
-	ts := NewStaticTokenSource("tok", "acct")
-	err := ts.ForceRefresh(context.Background())
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "does not support refresh")
-}
-
-// --- StoredTokenSource (unit tests without real store) ---
-
-func TestNewStoredTokenSource_Defaults(t *testing.T) {
-	provider := &mockProvider{name: "test"}
-	ts := NewStoredTokenSource(provider, nil, "acct-1")
-	assert.Equal(t, "acct-1", ts.AccountID())
-	assert.Equal(t, 5*time.Minute, ts.refreshMargin)
-}
-
-func TestNewStoredTokenSource_WithRefreshMargin(t *testing.T) {
-	provider := &mockProvider{name: "test"}
-	ts := NewStoredTokenSource(provider, nil, "acct-1", WithRefreshMargin(10*time.Minute))
-	assert.Equal(t, 10*time.Minute, ts.refreshMargin)
-}
-
-func TestStoredTokenSource_IsValid_NoToken(t *testing.T) {
-	provider := &mockProvider{name: "test"}
-	ts := NewStoredTokenSource(provider, nil, "acct-1")
-	assert.False(t, ts.IsValid())
-}
-
-func TestStoredTokenSource_ExpiresAt_Nil(t *testing.T) {
-	provider := &mockProvider{name: "test"}
-	ts := NewStoredTokenSource(provider, nil, "acct-1")
-	assert.Nil(t, ts.ExpiresAt())
+	_, err = NewStoredTokenSource(refreshProvider{}, store, "unknown").Token(ctx)
+	assert.ErrorIs(t, err, ErrTokenNotFound)
 }
 
 func TestStoredTokenSource_IsExpiringSoon(t *testing.T) {
-	provider := &mockProvider{name: "test"}
-	ts := NewStoredTokenSource(provider, nil, "acct-1", WithRefreshMargin(5*time.Minute))
+	ts := &StoredTokenSource{}
+	assert.False(t, ts.isExpiringSoon(), "no expiry")
 
-	// No expiry = not expiring
-	ts.accessToken = "tok"
-	ts.expiresAt = nil
-	assert.True(t, ts.IsValid())
-
-	// Expiry far in the future
-	future := time.Now().Add(1 * time.Hour)
-	ts.expiresAt = &future
-	assert.True(t, ts.IsValid())
-
-	// Expiry within margin
-	soon := time.Now().Add(2 * time.Minute)
-	ts.expiresAt = &soon
-	assert.False(t, ts.IsValid())
-
-	// Already expired
-	past := time.Now().Add(-1 * time.Hour)
-	ts.expiresAt = &past
-	assert.False(t, ts.IsValid())
-}
-
-// --- DefaultRefreshConfig ---
-
-func TestDefaultRefreshConfig(t *testing.T) {
-	cfg := DefaultRefreshConfig()
-	assert.True(t, cfg.Enabled)
-	assert.Equal(t, 30*time.Minute, cfg.CheckInterval)
-	assert.Equal(t, 15*time.Minute, cfg.RefreshMargin)
+	for in, want := range map[time.Duration]bool{time.Hour: false, 2 * time.Minute: true, -time.Hour: true} {
+		at := time.Now().Add(in)
+		ts.expiresAt = &at
+		assert.Equal(t, want, ts.isExpiringSoon(), in)
+	}
 }

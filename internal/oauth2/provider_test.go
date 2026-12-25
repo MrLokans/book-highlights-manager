@@ -16,7 +16,6 @@ type mockProvider struct {
 }
 
 func (m *mockProvider) Name() entities.OAuthProvider { return m.name }
-func (m *mockProvider) Config() ProviderConfig       { return ProviderConfig{ClientID: "test"} }
 func (m *mockProvider) BuildAuthURL(_ string) (string, string, string, error) {
 	return "https://auth", "verifier", "state", nil
 }
@@ -48,65 +47,4 @@ func TestTokenResponse_ExpiresAt_Zero(t *testing.T) {
 func TestTokenResponse_ExpiresAt_Negative(t *testing.T) {
 	resp := &TokenResponse{ExpiresIn: -1}
 	assert.Nil(t, resp.ExpiresAt())
-}
-
-// --- Registry ---
-
-func TestRegistry_RegisterAndGet(t *testing.T) {
-	reg := NewRegistry()
-	provider := &mockProvider{name: "test-provider"}
-
-	reg.Register(provider)
-
-	got, err := reg.Get("test-provider")
-	require.NoError(t, err)
-	assert.Equal(t, entities.OAuthProvider("test-provider"), got.Name())
-}
-
-func TestRegistry_Get_NotFound(t *testing.T) {
-	reg := NewRegistry()
-
-	_, err := reg.Get("nonexistent")
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "not registered")
-}
-
-func TestRegistry_List(t *testing.T) {
-	reg := NewRegistry()
-	reg.Register(&mockProvider{name: "provider-a"})
-	reg.Register(&mockProvider{name: "provider-b"})
-
-	names := reg.List()
-	assert.Len(t, names, 2)
-	assert.Contains(t, names, entities.OAuthProvider("provider-a"))
-	assert.Contains(t, names, entities.OAuthProvider("provider-b"))
-}
-
-func TestRegistry_List_Empty(t *testing.T) {
-	reg := NewRegistry()
-	assert.Empty(t, reg.List())
-}
-
-func TestRegistry_All(t *testing.T) {
-	reg := NewRegistry()
-	p1 := &mockProvider{name: "a"}
-	p2 := &mockProvider{name: "b"}
-	reg.Register(p1)
-	reg.Register(p2)
-
-	all := reg.All()
-	assert.Len(t, all, 2)
-}
-
-func TestRegistry_All_Empty(t *testing.T) {
-	reg := NewRegistry()
-	assert.Empty(t, reg.All())
-}
-
-func TestRegistry_OverwriteProvider(t *testing.T) {
-	reg := NewRegistry()
-	reg.Register(&mockProvider{name: "dup"})
-	reg.Register(&mockProvider{name: "dup"})
-
-	assert.Len(t, reg.List(), 1)
 }

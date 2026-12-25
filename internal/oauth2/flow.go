@@ -38,34 +38,10 @@ func NewFlowHandler(provider Provider, store *tokenstore.TokenStore) *FlowHandle
 
 // CLIFlowConfig configures a CLI-based OAuth2 flow
 type CLIFlowConfig struct {
-	Port            int                      // Local server port for callback (default: 8089)
-	Timeout         time.Duration            // Timeout waiting for authorization (default: 5 minutes)
-	OnAuthURL       func(url string)         // Called with the authorization URL to display
-	OnCodeReceived  func()                   // Called when authorization code is received
-	OnTokenReceived func(result *FlowResult) // Called when tokens are received
-	OnError         func(err error)          // Called on error
-}
-
-// DefaultCLIFlowConfig returns default configuration for CLI flow
-func DefaultCLIFlowConfig() CLIFlowConfig {
-	return CLIFlowConfig{
-		Port:    8089,
-		Timeout: 5 * time.Minute,
-		OnAuthURL: func(url string) {
-			fmt.Println("\nOpen this URL in your browser to authorize:")
-			fmt.Println()
-			fmt.Println(url)
-		},
-		OnCodeReceived: func() {
-			fmt.Println("\nAuthorization code received!")
-		},
-		OnTokenReceived: func(result *FlowResult) {
-			fmt.Printf("\nSuccessfully authenticated account: %s\n", result.AccountID)
-		},
-		OnError: func(err error) {
-			fmt.Printf("\nError: %v\n", err)
-		},
-	}
+	Port           int              // Local server port for callback (default: 8089)
+	Timeout        time.Duration    // Timeout waiting for authorization (default: 5 minutes)
+	OnAuthURL      func(url string) // Called with the authorization URL to display
+	OnCodeReceived func()           // Called when authorization code is received
 }
 
 // RunCLIFlow executes the OAuth2 flow with a local callback server
@@ -168,25 +144,7 @@ func (h *FlowHandler) RunCLIFlow(ctx context.Context, cfg CLIFlowConfig) (*FlowR
 	shutdownServer(ctx, server)
 
 	// Exchange code for tokens
-	return h.exchangeAndSave(ctx, code, codeVerifier, redirectURL, cfg.OnTokenReceived)
-}
-
-// ManualFlowConfig configures a manual OAuth2 flow
-type ManualFlowConfig struct {
-	OnAuthURL       func(url string)         // Called with the authorization URL
-	OnTokenReceived func(result *FlowResult) // Called when tokens are received
-}
-
-// RunManualFlow executes the OAuth2 flow with manual code entry
-func (h *FlowHandler) RunManualFlow(ctx context.Context, code string, cfg ManualFlowConfig) (*FlowResult, error) {
-	// Build authorization URL without redirect (for display purposes)
-	_, codeVerifier, _, err := h.provider.BuildAuthURL("")
-	if err != nil {
-		return nil, fmt.Errorf("failed to build auth URL: %w", err)
-	}
-
-	// Exchange code for tokens
-	return h.exchangeAndSave(ctx, code, codeVerifier, "", cfg.OnTokenReceived)
+	return h.exchangeAndSave(ctx, code, codeVerifier, redirectURL)
 }
 
 // GetManualAuthURL returns the authorization URL for manual flow
@@ -198,7 +156,6 @@ func (h *FlowHandler) GetManualAuthURL() (authURL, codeVerifier string, err erro
 func (h *FlowHandler) exchangeAndSave(
 	ctx context.Context,
 	code, codeVerifier, redirectURL string,
-	onToken func(*FlowResult),
 ) (*FlowResult, error) {
 	// Exchange code for tokens
 	tokenResp, err := h.provider.ExchangeCode(ctx, code, codeVerifier, redirectURL)
@@ -241,10 +198,6 @@ func (h *FlowHandler) exchangeAndSave(
 		}
 	}
 
-	if onToken != nil {
-		onToken(result)
-	}
-
 	return result, nil
 }
 
@@ -270,7 +223,7 @@ func (h *FlowHandler) CompleteWebFlow(
 		return nil, fmt.Errorf("state mismatch: expected %q, got %q", expectedState, receivedState)
 	}
 
-	return h.exchangeAndSave(ctx, code, codeVerifier, redirectURL, nil)
+	return h.exchangeAndSave(ctx, code, codeVerifier, redirectURL)
 }
 
 const serverShutdownTimeout = 5 * time.Second

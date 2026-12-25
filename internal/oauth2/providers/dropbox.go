@@ -49,16 +49,6 @@ func (p *DropboxProvider) Name() entities.OAuthProvider {
 	return entities.OAuthProviderDropbox
 }
 
-// Config returns the provider configuration.
-func (p *DropboxProvider) Config() oauth2.ProviderConfig {
-	return oauth2.ProviderConfig{
-		ClientID: p.appKey,
-		AuthURL:  dropboxAuthURL,
-		TokenURL: dropboxTokenURL,
-		Scopes:   []string{}, // Dropbox doesn't use scope in auth URL, it's set in app settings
-	}
-}
-
 // BuildAuthURL constructs the OAuth2 authorization URL with PKCE.
 func (p *DropboxProvider) BuildAuthURL(redirectURL string) (authURL, codeVerifier, state string, err error) {
 	// Generate PKCE code verifier and challenge
@@ -295,12 +285,4 @@ func generateState() (string, error) {
 		return "", err
 	}
 	return base64.RawURLEncoding.EncodeToString(bytes), nil
-}
-
-// RegisterDropbox registers the Dropbox provider with the given app key
-func RegisterDropbox(appKey string) {
-	if appKey == "" {
-		return
-	}
-	oauth2.Register(NewDropboxProvider(appKey))
 }

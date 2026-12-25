@@ -238,14 +238,14 @@ func Run(cfg *config.Config, version string) {
 	repos := initRepositories(db)
 	svc := initServices(cfg, repos)
 
-	oauth2Scheduler := initOAuth2(cfg, svc.auditService)
+	sharedTokenStore := initTokenStore(cfg)
+	oauth2Scheduler := initOAuth2(cfg, sharedTokenStore, svc.auditService)
 	taskClient, taskCtxCancel, taskCleanup := initTaskQueue(cfg, svc.metadataEnricher, repos.tags, repos.vocabulary, svc.dictClient, svc.auditService)
 	if taskCleanup != nil {
 		defer taskCleanup()
 	}
 
 	authService, authMiddleware, sessionManager, csrfSecret := initAuth(cfg, db)
-	sharedTokenStore := initTokenStore(cfg)
 
 	routerCfg := buildRouterConfig(cfg, version, db, repos, svc, taskClient, sharedTokenStore, demoMiddleware, authService, authMiddleware, sessionManager, csrfSecret)
 	router := http_controllers.NewRouter(routerCfg)
@@ -338,20 +338,12 @@ func initTokenStore(cfg *config.Config) *tokenstore.TokenStore {
 	return ts
 }
 
-func initOAuth2(cfg *config.Config, auditService *audit.Service) *oauth2.RefreshScheduler {
-	if !cfg.RefreshEnabled || cfg.AppKey == "" {
+func initOAuth2(cfg *config.Config, tokenStore *tokenstore.TokenStore, auditService *audit.Service) *oauth2.RefreshScheduler {
+	if !cfg.RefreshEnabled || tokenStore == nil {
 		return nil
 	}
 
-	providers.RegisterDropbox(cfg.AppKey)
-	tokenStore, err := tokenstore.New(tokenstore.Config{DatabasePath: cfg.Path})
-	if err != nil {
-		slog.Warn("Failed to initialize OAuth2 token store", "error", err)
-		return nil
-	}
-
-	s := oauth2.NewRefreshScheduler(tokenStore, oauth2.DefaultRegistry, oauth2.RefreshConfig{
-		Enabled:       cfg.RefreshEnabled,
+	s := oauth2.NewRefreshScheduler(tokenStore, providers.NewDropboxProvider(cfg.AppKey), oauth2.RefreshConfig{
 		CheckInterval: cfg.CheckInterval,
 		RefreshMargin: cfg.RefreshMargin,
 	}, auditService)

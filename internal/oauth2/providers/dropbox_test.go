@@ -52,18 +52,11 @@ func TestRevokeToken(t *testing.T) {
 	assert.Contains(t, err.Error(), "401")
 }
 
-// --- Name / Config ---
+// --- Name ---
 
 func TestDropboxProvider_Name(t *testing.T) {
 	p := NewDropboxProvider("key")
 	assert.Equal(t, entities.OAuthProviderDropbox, p.Name())
-}
-
-func TestDropboxProvider_Config(t *testing.T) {
-	p := NewDropboxProvider("my-key")
-	cfg := p.Config()
-	assert.Equal(t, "my-key", cfg.ClientID)
-	assert.Equal(t, dropboxAuthURL, cfg.AuthURL)
 }
 
 // --- BuildAuthURL ---
@@ -305,11 +298,4 @@ func TestGenerateState(t *testing.T) {
 
 	s2, _ := generateState()
 	assert.NotEqual(t, s1, s2, "states should be unique")
-}
-
-// --- RegisterDropbox ---
-
-func TestRegisterDropbox_EmptyKey(_ *testing.T) {
-	// Should not panic or register anything
-	RegisterDropbox("")
 }

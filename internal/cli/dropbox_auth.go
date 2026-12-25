@@ -163,10 +163,6 @@ func (cmd *DropboxAuthCommand) runServerFlow(ctx context.Context, handler *oauth
 		OnCodeReceived: func() {
 			fmt.Println("\nAuthorization code received!")
 		},
-		OnTokenReceived: nil, // We'll print manually
-		OnError: func(err error) {
-			fmt.Printf("\nError: %v\n", err)
-		},
 	}
 
 	result, err := handler.RunCLIFlow(ctx, cfg)

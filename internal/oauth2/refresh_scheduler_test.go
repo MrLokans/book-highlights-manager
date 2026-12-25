@@ -48,7 +48,7 @@ func newTestStore(t *testing.T, accounts ...string) *tokenstore.TokenStore {
 
 func TestRefreshScheduler_RefreshesExpiringToken(t *testing.T) {
 	store := newTestStore(t, "a")
-	s := NewRefreshScheduler(store, testRegistry(refreshProvider{}), RefreshConfig{RefreshMargin: time.Minute}, nil)
+	s := NewRefreshScheduler(store, refreshProvider{}, RefreshConfig{RefreshMargin: time.Minute}, nil)
 
 	s.refreshExpiringTokens(context.Background())
 
@@ -65,13 +65,7 @@ func TestRefreshScheduler_TokenDeletedDuringRefresh(t *testing.T) {
 			assert.NoError(t, store.DeleteToken(entities.OAuthProviderDropbox, account))
 		}
 	}
-	s := NewRefreshScheduler(store, testRegistry(refreshProvider{onRefresh: disconnect}), RefreshConfig{RefreshMargin: time.Minute}, nil)
+	s := NewRefreshScheduler(store, refreshProvider{onRefresh: disconnect}, RefreshConfig{RefreshMargin: time.Minute}, nil)
 
 	assert.NotPanics(t, func() { s.refreshExpiringTokens(context.Background()) })
-}
-
-func testRegistry(p Provider) *Registry {
-	r := NewRegistry()
-	r.Register(p)
-	return r
 }

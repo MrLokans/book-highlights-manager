@@ -14,15 +14,6 @@ func TestNewFlowHandler(t *testing.T) {
 	assert.NotNil(t, fh)
 }
 
-func TestDefaultCLIFlowConfig(t *testing.T) {
-	cfg := DefaultCLIFlowConfig()
-	assert.Equal(t, 8089, cfg.Port)
-	assert.NotNil(t, cfg.OnAuthURL)
-	assert.NotNil(t, cfg.OnCodeReceived)
-	assert.NotNil(t, cfg.OnTokenReceived)
-	assert.NotNil(t, cfg.OnError)
-}
-
 func TestGetManualAuthURL(t *testing.T) {
 	p := &mockProvider{name: "test"}
 	fh := NewFlowHandler(p, nil)
@@ -73,29 +64,4 @@ func TestCompleteWebFlow_EmptyExpectedState(t *testing.T) {
 	result, err := fh.CompleteWebFlow(context.Background(), "code", "verifier", "", "", "anything")
 	require.NoError(t, err)
 	assert.Equal(t, "tok", result.AccessToken)
-}
-
-// --- Global registry helpers ---
-
-func TestGlobalRegisterAndGetProvider(t *testing.T) {
-	// Save and restore the default registry
-	orig := DefaultRegistry
-	defer func() { DefaultRegistry = orig }()
-	DefaultRegistry = NewRegistry()
-
-	p := &mockProvider{name: "global-test"}
-	Register(p)
-
-	got, err := GetProvider("global-test")
-	require.NoError(t, err)
-	assert.Equal(t, p.Name(), got.Name())
-}
-
-func TestGetProvider_NotFound(t *testing.T) {
-	orig := DefaultRegistry
-	defer func() { DefaultRegistry = orig }()
-	DefaultRegistry = NewRegistry()
-
-	_, err := GetProvider("missing")
-	require.Error(t, err)
 }

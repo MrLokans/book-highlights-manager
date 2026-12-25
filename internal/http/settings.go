@@ -279,7 +279,7 @@ func (c *SettingsController) ImportMoonReaderBackup(ctx *gin.Context) {
 	}
 
 	// With an app key the token is refreshed on use if it has expired.
-	var tokenSource oauth2.TokenSource = oauth2.NewStaticTokenSource(token.AccessToken, token.AccountID)
+	var tokenSource oauth2.TokenSource = oauth2.StaticTokenSource(token.AccessToken)
 	if c.DropboxAppKey != "" {
 		tokenSource = oauth2.NewStoredTokenSource(c.dropbox, store, token.AccountID)
 	}

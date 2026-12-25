@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -20,10 +19,6 @@ type staticTokenSource struct {
 }
 
 func (s *staticTokenSource) Token(_ context.Context) (string, error) { return s.token, s.err }
-func (s *staticTokenSource) ForceRefresh(_ context.Context) error    { return nil }
-func (s *staticTokenSource) IsValid() bool                           { return s.err == nil }
-func (s *staticTokenSource) ExpiresAt() *time.Time                   { return nil }
-func (s *staticTokenSource) AccountID() string                       { return "test-account" }
 
 // newTestClient creates an httptest server and a Client pointed at it.
 func newTestClient(t *testing.T, handler http.Handler) (*httptest.Server, *Client) {

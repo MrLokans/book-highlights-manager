@@ -6,7 +6,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/tokenstore"
 )
 
@@ -14,23 +13,11 @@ import (
 type TokenSource interface {
 	// Token returns a valid access token, refreshing if necessary
 	Token(ctx context.Context) (string, error)
-
-	// ForceRefresh forces a token refresh regardless of expiry status
-	ForceRefresh(ctx context.Context) error
-
-	// IsValid returns true if the current token is valid and not expired
-	IsValid() bool
-
-	// ExpiresAt returns the token expiry time, or nil if unknown/no expiry
-	ExpiresAt() *time.Time
-
-	// AccountID returns the account identifier associated with this token
-	AccountID() string
 }
 
 // StoredTokenSource provides tokens from the token store with automatic refresh
 type StoredTokenSource struct {
-	mu sync.RWMutex
+	mu sync.Mutex
 
 	provider   Provider
 	tokenStore *tokenstore.TokenStore
@@ -39,40 +26,22 @@ type StoredTokenSource struct {
 	// Cached token data
 	accessToken string
 	expiresAt   *time.Time
-
-	// Margin before expiry to trigger refresh (default: 5 minutes)
-	refreshMargin time.Duration
 }
 
-// StoredTokenSourceOption configures a StoredTokenSource
-type StoredTokenSourceOption func(*StoredTokenSource)
-
-// WithRefreshMargin sets the time before expiry to trigger automatic refresh
-func WithRefreshMargin(d time.Duration) StoredTokenSourceOption {
-	return func(s *StoredTokenSource) {
-		s.refreshMargin = d
-	}
-}
+// refreshMargin is how long before expiry a token is refreshed on use.
+const refreshMargin = 5 * time.Minute
 
 // NewStoredTokenSource creates a TokenSource that retrieves and refreshes tokens from the store
 func NewStoredTokenSource(
 	provider Provider,
 	store *tokenstore.TokenStore,
 	accountID string,
-	opts ...StoredTokenSourceOption,
 ) *StoredTokenSource {
-	ts := &StoredTokenSource{
-		provider:      provider,
-		tokenStore:    store,
-		accountID:     accountID,
-		refreshMargin: 5 * time.Minute,
+	return &StoredTokenSource{
+		provider:   provider,
+		tokenStore: store,
+		accountID:  accountID,
 	}
-
-	for _, opt := range opts {
-		opt(ts)
-	}
-
-	return ts
 }
 
 // Token returns a valid access token, refreshing if necessary
@@ -91,7 +60,7 @@ func (s *StoredTokenSource) Token(ctx context.Context) (string, error) {
 		return "", fmt.Errorf("failed to get token from store: %w", err)
 	}
 	if token == nil {
-		return "", fmt.Errorf("no token found for provider %s, account %s", s.provider.Name(), s.accountID)
+		return "", fmt.Errorf("%w for provider %s, account %s", ErrTokenNotFound, s.provider.Name(), s.accountID)
 	}
 
 	// Update cache
@@ -125,7 +94,7 @@ func (s *StoredTokenSource) ForceRefresh(ctx context.Context) error {
 		return fmt.Errorf("failed to get token from store: %w", err)
 	}
 	if token == nil {
-		return fmt.Errorf("no token found for provider %s, account %s", s.provider.Name(), s.accountID)
+		return fmt.Errorf("%w for provider %s, account %s", ErrTokenNotFound, s.provider.Name(), s.accountID)
 	}
 	if token.RefreshToken == "" {
 		return fmt.Errorf("no refresh token available")
@@ -165,109 +134,18 @@ func (s *StoredTokenSource) refreshLocked(ctx context.Context, refreshToken stri
 	return nil
 }
 
-// IsValid returns true if the current token exists and is not expired
-func (s *StoredTokenSource) IsValid() bool {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-
-	if s.accessToken == "" {
-		return false
-	}
-	return !s.isExpiringSoon()
-}
-
-// ExpiresAt returns the token expiry time
-func (s *StoredTokenSource) ExpiresAt() *time.Time {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
-	return s.expiresAt
-}
-
-// AccountID returns the associated account identifier
-func (s *StoredTokenSource) AccountID() string {
-	return s.accountID
-}
-
 // isExpiringSoon checks if the token is expired or expiring within the refresh margin
 func (s *StoredTokenSource) isExpiringSoon() bool {
 	if s.expiresAt == nil {
 		return false // No expiry means token doesn't expire
 	}
-	return time.Now().Add(s.refreshMargin).After(*s.expiresAt)
+	return time.Now().Add(refreshMargin).After(*s.expiresAt)
 }
 
 // StaticTokenSource provides a fixed access token without refresh capability
-type StaticTokenSource struct {
-	accessToken string
-	accountID   string
-}
-
-// NewStaticTokenSource creates a TokenSource with a fixed token
-func NewStaticTokenSource(accessToken, accountID string) *StaticTokenSource {
-	return &StaticTokenSource{
-		accessToken: accessToken,
-		accountID:   accountID,
-	}
-}
+type StaticTokenSource string
 
 // Token returns the static token.
-func (s *StaticTokenSource) Token(_ context.Context) (string, error) {
-	return s.accessToken, nil
-}
-
-// ForceRefresh is a no-op for static tokens.
-func (s *StaticTokenSource) ForceRefresh(_ context.Context) error {
-	return fmt.Errorf("static token source does not support refresh")
-}
-
-// IsValid always returns true for static tokens.
-func (s *StaticTokenSource) IsValid() bool {
-	return s.accessToken != ""
-}
-
-// ExpiresAt returns nil (static tokens do not expire).
-func (s *StaticTokenSource) ExpiresAt() *time.Time {
-	return nil
-}
-
-// AccountID returns the configured account ID.
-func (s *StaticTokenSource) AccountID() string {
-	return s.accountID
-}
-
-// ProviderTokenSource creates a TokenSource from the token store for the most recent account
-func ProviderTokenSource(
-	provider Provider,
-	store *tokenstore.TokenStore,
-	opts ...StoredTokenSourceOption,
-) (*StoredTokenSource, error) {
-	token, err := store.GetTokenByProvider(provider.Name())
-	if err != nil {
-		return nil, fmt.Errorf("failed to get token: %w", err)
-	}
-	if token == nil {
-		return nil, fmt.Errorf("no token found for provider %s", provider.Name())
-	}
-
-	return NewStoredTokenSource(provider, store, token.AccountID, opts...), nil
-}
-
-// TokenSourceFromStore creates a TokenSource from existing stored credentials.
-// If accountID is empty, uses the most recently updated token for the provider.
-func TokenSourceFromStore(
-	providerName entities.OAuthProvider,
-	store *tokenstore.TokenStore,
-	accountID string,
-	opts ...StoredTokenSourceOption,
-) (*StoredTokenSource, error) {
-	provider, err := GetProvider(providerName)
-	if err != nil {
-		return nil, err
-	}
-
-	if accountID == "" {
-		return ProviderTokenSource(provider, store, opts...)
-	}
-
-	return NewStoredTokenSource(provider, store, accountID, opts...), nil
+func (s StaticTokenSource) Token(context.Context) (string, error) {
+	return string(s), nil
 }
