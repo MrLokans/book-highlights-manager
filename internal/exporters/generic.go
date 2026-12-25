@@ -13,7 +13,6 @@ type BookReader interface {
 	GetAllBooks() ([]entities.Book, error)
 	GetBookByID(id uint) (*entities.Book, error)
 	GetBookByTitleAndAuthor(title, author string) (*entities.Book, error)
-	SearchBooks(query string) ([]entities.Book, error)
 }
 
 // BookExporter handles exporting books to storage (database + files).

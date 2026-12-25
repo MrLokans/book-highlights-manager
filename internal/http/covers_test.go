@@ -24,8 +24,6 @@ func (m *mockBookReaderForCovers) GetBookByID(_ uint) (*entities.Book, error) {
 func (m *mockBookReaderForCovers) GetBookByTitleAndAuthor(_, _ string) (*entities.Book, error) {
 	return nil, nil
 }
-func (m *mockBookReaderForCovers) SearchBooks(_ string) ([]entities.Book, error) { return nil, nil }
-
 func TestCoversController_GetCover_InvalidID(t *testing.T) {
 	reader := &mockBookReaderForCovers{}
 	controller := NewCoversController(nil, reader)

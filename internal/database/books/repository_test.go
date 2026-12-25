@@ -255,18 +255,6 @@ func TestRepository_GetBookByID_ReturnsAllHighlights(t *testing.T) {
 	assert.Len(t, retrieved.Highlights, 22, "GetBookByID must return all highlights, not just 1")
 }
 
-func TestRepository_SearchBooks(t *testing.T) {
-	repo := setupRepo(t)
-
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Go Programming", Author: "Author"}))
-	require.NoError(t, repo.SaveBook(&entities.Book{Title: "Python Cookbook", Author: "Author"}))
-
-	results, err := repo.SearchBooks("Go")
-	require.NoError(t, err)
-	assert.Len(t, results, 1)
-	assert.Equal(t, "Go Programming", results[0].Title)
-}
-
 func TestRepository_DeleteBook(t *testing.T) {
 	for _, tt := range []struct {
 		name     string

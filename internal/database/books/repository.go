@@ -64,18 +64,6 @@ func (r *Repository) GetAllBooks() ([]entities.Book, error) {
 	return books, err
 }
 
-// SearchBooks searches books by title or author (case-insensitive partial match).
-func (r *Repository) SearchBooks(query string) ([]entities.Book, error) {
-	var books []entities.Book
-	searchPattern := "%" + query + "%"
-	err := r.db.Preload("Highlights", func(db *gorm.DB) *gorm.DB {
-		return db.Order("location_value ASC, highlighted_at ASC")
-	}).Preload("Highlights.Tags").Preload("Tags").Preload("Source").
-		Where("LOWER(title) LIKE LOWER(?) OR LOWER(author) LIKE LOWER(?)", searchPattern, searchPattern).
-		Find(&books).Error
-	return books, err
-}
-
 // SaveBook upserts a book and its highlights, deduplicating by text + location + timestamp.
 // Skips books and highlights that have been permanently deleted.
 func (r *Repository) SaveBook(book *entities.Book) error {
