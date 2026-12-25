@@ -25,7 +25,7 @@ func setupTestDB(t *testing.T) *gorm.DB {
 
 func TestService_CreateUser(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	tests := []struct {
 		name     string
@@ -110,7 +110,7 @@ func TestService_CreateUser(t *testing.T) {
 
 func TestService_CreateUser_Duplicate(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	// Create first user
 	_, err := svc.CreateUser("admin", "admin@example.com", "password12345")
@@ -133,7 +133,7 @@ func TestService_CreateUser_Duplicate(t *testing.T) {
 
 func TestService_Authenticate(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	// Create a user
 	_, err := svc.CreateUser("testuser", "test@example.com", "password12345")
@@ -189,7 +189,7 @@ func TestService_Authenticate(t *testing.T) {
 
 func TestService_TokenOperations(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	// Create a user
 	user, err := svc.CreateUser("testuser", "test@example.com", "password12345")
@@ -235,7 +235,7 @@ func TestService_TokenOperations(t *testing.T) {
 
 func TestService_ChangePassword(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	// Create a user
 	user, err := svc.CreateUser("testuser", "test@example.com", "oldpassword1")
@@ -270,7 +270,7 @@ func TestService_ChangePassword(t *testing.T) {
 
 func TestService_HasUsers(t *testing.T) {
 	db := setupTestDB(t)
-	svc := NewService(db, config.Auth{BcryptCost: 10})
+	svc := NewService(db, config.Auth{BcryptCost: 4})
 
 	// No users initially
 	hasUsers, err := svc.HasUsers()

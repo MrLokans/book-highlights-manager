@@ -15,31 +15,31 @@ func TestHashPassword(t *testing.T) {
 		{
 			name:     "valid password",
 			password: "validpassword123",
-			cost:     10,
+			cost:     4,
 			wantErr:  nil,
 		},
 		{
 			name:     "password too short",
 			password: "short",
-			cost:     10,
+			cost:     4,
 			wantErr:  ErrPasswordTooShort,
 		},
 		{
 			name:     "password at minimum length",
 			password: "123456789012", // 12 characters (new minimum)
-			cost:     10,
+			cost:     4,
 			wantErr:  nil,
 		},
 		{
 			name:     "password too long",
 			password: strings.Repeat("a", 73),
-			cost:     10,
+			cost:     4,
 			wantErr:  ErrPasswordTooLong,
 		},
 		{
 			name:     "password at maximum length",
 			password: strings.Repeat("a", 72),
-			cost:     10,
+			cost:     4,
 			wantErr:  nil,
 		},
 	}
@@ -60,7 +60,7 @@ func TestHashPassword(t *testing.T) {
 
 func TestCheckPassword(t *testing.T) {
 	password := "testpassword123"
-	hash, err := HashPassword(password, 10)
+	hash, err := HashPassword(password, 4)
 	if err != nil {
 		t.Fatalf("Failed to hash password: %v", err)
 	}

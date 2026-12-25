@@ -49,7 +49,7 @@ func setupTestRouter(t *testing.T) (*gin.Engine, *Service, *SessionManager) {
 	cfg := config.Auth{
 		Mode:            config.AuthModeLocal,
 		SessionLifetime: 24 * time.Hour,
-		BcryptCost:      10,
+		BcryptCost:      4,
 		SecureCookies:   false, // For testing
 	}
 

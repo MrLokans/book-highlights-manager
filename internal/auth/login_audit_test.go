@@ -43,7 +43,7 @@ func TestLogin_AuditsEveryOutcome(t *testing.T) {
 			sqlDB.SetMaxOpenConns(1)
 
 			cfg := config.Auth{
-				Mode: config.AuthModeLocal, BcryptCost: 10,
+				Mode: config.AuthModeLocal, BcryptCost: 4,
 				MaxLoginAttempts: 2, RateLimitWindow: time.Minute, LockoutDuration: time.Minute,
 			}
 			svc := NewService(db, cfg)
