@@ -82,13 +82,6 @@ func (r *Repository) GetRecentEvents(since time.Time) ([]entities.AuditEvent, er
 	return events, err
 }
 
-// DeleteOldEvents removes audit events older than the specified time.
-// Returns the number of deleted events.
-func (r *Repository) DeleteOldEvents(olderThan time.Time) (int64, error) {
-	result := r.db.Where("created_at < ?", olderThan).Delete(&entities.AuditEvent{})
-	return result.RowsAffected, result.Error
-}
-
 // GetEventByID retrieves a single audit event by ID.
 func (r *Repository) GetEventByID(id uint) (*entities.AuditEvent, error) {
 	var event entities.AuditEvent

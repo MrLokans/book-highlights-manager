@@ -40,16 +40,6 @@ func TestNewConfig_DatabaseDefaults(t *testing.T) {
 	assert.Equal(t, DefaultDatabasePath, cfg.Path)
 }
 
-func TestNewConfig_AuditDefaults(t *testing.T) {
-	t.Setenv("AUDIT_DIR", "")
-	t.Setenv("AUDIT_RETENTION_DAYS", "")
-
-	cfg := NewConfig()
-
-	assert.Equal(t, "./audit", cfg.Dir)
-	assert.Equal(t, 30, cfg.RetentionDays)
-}
-
 func TestNewConfig_UIDefaults(t *testing.T) {
 	t.Setenv("TEMPLATES_PATH", "")
 	t.Setenv("STATIC_PATH", "")
@@ -84,14 +74,12 @@ func TestNewConfig_SyncDefaults(t *testing.T) {
 
 func TestNewConfig_DemoDefaults(t *testing.T) {
 	t.Setenv("DEMO_MODE", "")
-	t.Setenv("DEMO_DB_PATH", "")
 	t.Setenv("DEMO_USE_EMBEDDED", "")
 	t.Setenv("DEMO_COVERS_PATH", "")
 
 	cfg := NewConfig()
 
 	assert.False(t, cfg.Demo.Enabled)
-	assert.Equal(t, "./demo/demo.db", cfg.DBPath)
 	assert.False(t, cfg.UseEmbedded)
 	assert.Empty(t, cfg.CoversPath, "covers go next to the database")
 }
@@ -129,13 +117,11 @@ func TestNewConfig_AuthDefaults(t *testing.T) {
 func TestNewConfig_TaskDefaults(t *testing.T) {
 	t.Setenv("TASKS_ENABLED", "")
 	t.Setenv("TASK_WORKERS", "")
-	t.Setenv("TASK_MAX_RETRIES", "")
 
 	cfg := NewConfig()
 
 	assert.True(t, cfg.Tasks.Enabled)
 	assert.Equal(t, 2, cfg.Workers)
-	assert.Equal(t, 3, cfg.MaxRetries)
 }
 
 func TestNewConfig_OAuth2Defaults(t *testing.T) {
@@ -151,8 +137,6 @@ func TestNewConfig_EnvOverrides(t *testing.T) {
 	t.Setenv("HOST", "127.0.0.1")
 	t.Setenv("DATABASE_PATH", "/tmp/test.db")
 	t.Setenv("READWISE_TOKEN", "my-token")
-	t.Setenv("AUDIT_DIR", "/tmp/audit")
-	t.Setenv("AUDIT_RETENTION_DAYS", "7")
 	t.Setenv("AUTH_MODE", "local")
 	t.Setenv("AUTH_BCRYPT_COST", "10")
 	t.Setenv("AUTH_SECURE_COOKIES", "false")
@@ -168,8 +152,6 @@ func TestNewConfig_EnvOverrides(t *testing.T) {
 	assert.Equal(t, "127.0.0.1", cfg.Host)
 	assert.Equal(t, "/tmp/test.db", cfg.Path)
 	assert.Equal(t, "my-token", cfg.Token)
-	assert.Equal(t, "/tmp/audit", cfg.Dir)
-	assert.Equal(t, 7, cfg.RetentionDays)
 	assert.Equal(t, AuthModeLocal, cfg.Mode)
 	assert.Equal(t, 10, cfg.BcryptCost)
 	assert.False(t, cfg.SecureCookies)

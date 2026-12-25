@@ -13,6 +13,8 @@ environment:
   - AUTH_SECURE_COOKIES=true  # Requires HTTPS
 ```
 
+If you want HSTS, set the `Strict-Transport-Security` header at your reverse proxy; the app doesn't send it.
+
 Generate a secure session secret:
 ```bash
 openssl rand -base64 32
@@ -82,7 +84,7 @@ All other settings are listed in [configuration.md](configuration.md).
 
 | Container Path | Purpose | Required |
 |----------------|---------|----------|
-| `/data` | Database, audit logs | Yes |
+| `/data` | Database, cached covers | Yes |
 | `/vault` | Obsidian vault for exports | No |
 
 ## Backup & restore

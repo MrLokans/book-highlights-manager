@@ -336,34 +336,6 @@ func TestExtractOrigin(t *testing.T) {
 	}
 }
 
-// TestHSTSHeader tests HSTS header is only set for HTTPS.
-func TestHSTSHeader(t *testing.T) {
-	router := gin.New()
-	router.Use(StrictTransportSecurityMiddleware(31536000))
-	router.GET("/test", func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
-
-	// HTTP request - should not have HSTS
-	req := httptest.NewRequest(http.MethodGet, "/test", nil)
-	rr := httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if hsts := rr.Header().Get("Strict-Transport-Security"); hsts != "" {
-		t.Error("HSTS should not be set for HTTP requests")
-	}
-
-	// HTTPS request (via X-Forwarded-Proto) - should have HSTS
-	req = httptest.NewRequest(http.MethodGet, "/test", nil)
-	req.Header.Set("X-Forwarded-Proto", "https")
-	rr = httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if hsts := rr.Header().Get("Strict-Transport-Security"); hsts == "" {
-		t.Error("HSTS should be set for HTTPS requests")
-	}
-}
-
 // TestUsernameValidation tests username format validation.
 func TestUsernameValidation(t *testing.T) {
 	tests := []struct {

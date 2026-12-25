@@ -1,3 +1,4 @@
+// Package tasks implements background job queues for async processing.
 package tasks
 
 import (

@@ -24,7 +24,6 @@ type (
 		Obsidian
 		ObsidianSync
 		ReadwiseSync
-		Audit
 		Global
 		Readwise
 		Database
@@ -60,11 +59,6 @@ type (
 		Enabled  bool
 		Schedule string // Cron format: "0 */6 * * *" = every 6 hours
 	}
-	// Audit configures request audit logging.
-	Audit struct {
-		Dir           string
-		RetentionDays int // Days to keep audit events (default: 30)
-	}
 
 	// Global holds application-wide settings.
 	Global struct {
@@ -93,14 +87,10 @@ type (
 	}
 	// Tasks configures the background task queue.
 	Tasks struct {
-		Enabled           bool
-		Workers           int
-		MaxRetries        int
-		RetryDelay        time.Duration
-		TaskTimeout       time.Duration
-		ReleaseAfter      time.Duration
-		CleanupInterval   time.Duration
-		RetentionDuration time.Duration
+		Enabled         bool
+		Workers         int
+		ReleaseAfter    time.Duration
+		CleanupInterval time.Duration
 	}
 	// Auth configures authentication and session management.
 	Auth struct {
@@ -118,11 +108,9 @@ type (
 	}
 	// Demo configures the demo mode with bundled sample data.
 	Demo struct {
-		Enabled       bool          // Enable demo mode
-		DBPath        string        // Path to bundled demo database
-		ResetInterval time.Duration // Interval between database resets
-		UseEmbedded   bool          // Use embedded assets instead of file paths
-		CoversPath    string        // Path to covers directory (default: covers/ next to the database)
+		Enabled     bool   // Enable demo mode
+		UseEmbedded bool   // Use embedded assets instead of file paths
+		CoversPath  string // Path to covers directory (default: covers/ next to the database)
 	}
 	// Plausible configures Plausible Analytics integration.
 	Plausible struct {
@@ -161,16 +149,12 @@ func NewConfig() *Config {
 	v.SetDefault("readwise_sync_enabled", false)
 	v.SetDefault("readwise_sync_schedule", "0 */6 * * *") // Every 6 hours
 	v.SetDefault("database_path", DefaultDatabasePath)
-	v.SetDefault("audit_dir", "./audit")
-	v.SetDefault("audit_retention_days", 30)
 	v.SetDefault("templates_path", "./templates")
 	v.SetDefault("static_path", "./static")
 	v.SetDefault("moonreader_dropbox_path", "/Apps/Books/.Moon+/Backup")
 
 	// Demo mode defaults
 	v.SetDefault("demo_mode", false)
-	v.SetDefault("demo_db_path", "./demo/demo.db")
-	v.SetDefault("demo_reset_interval", "15m")
 	v.SetDefault("demo_use_embedded", false)
 
 	// Plausible Analytics defaults
@@ -197,12 +181,8 @@ func NewConfig() *Config {
 	// Task queue defaults
 	v.SetDefault("tasks_enabled", true)
 	v.SetDefault("task_workers", 2)
-	v.SetDefault("task_max_retries", 3)
-	v.SetDefault("task_retry_delay", "1m")
-	v.SetDefault("task_timeout", "5m")
 	v.SetDefault("task_release_after", "15m")
 	v.SetDefault("task_cleanup_interval", "1h")
-	v.SetDefault("task_retention_duration", "24h")
 
 	return &Config{
 		HTTP: HTTP{
@@ -221,10 +201,6 @@ func NewConfig() *Config {
 		ReadwiseSync: ReadwiseSync{
 			Enabled:  v.GetBool("READWISE_SYNC_ENABLED"),
 			Schedule: v.GetString("READWISE_SYNC_SCHEDULE"),
-		},
-		Audit: Audit{
-			Dir:           v.GetString("AUDIT_DIR"),
-			RetentionDays: v.GetInt("AUDIT_RETENTION_DAYS"),
 		},
 		Global: Global{
 			ShutdownTimeoutInSeconds: v.GetInt("SHUTDOWN_TIMEOUT_IN_SECONDS"),
@@ -246,14 +222,10 @@ func NewConfig() *Config {
 			DropboxPath: v.GetString("MOONREADER_DROPBOX_PATH"),
 		},
 		Tasks: Tasks{
-			Enabled:           v.GetBool("TASKS_ENABLED"),
-			Workers:           v.GetInt("TASK_WORKERS"),
-			MaxRetries:        v.GetInt("TASK_MAX_RETRIES"),
-			RetryDelay:        v.GetDuration("TASK_RETRY_DELAY"),
-			TaskTimeout:       v.GetDuration("TASK_TIMEOUT"),
-			ReleaseAfter:      v.GetDuration("TASK_RELEASE_AFTER"),
-			CleanupInterval:   v.GetDuration("TASK_CLEANUP_INTERVAL"),
-			RetentionDuration: v.GetDuration("TASK_RETENTION_DURATION"),
+			Enabled:         v.GetBool("TASKS_ENABLED"),
+			Workers:         v.GetInt("TASK_WORKERS"),
+			ReleaseAfter:    v.GetDuration("TASK_RELEASE_AFTER"),
+			CleanupInterval: v.GetDuration("TASK_CLEANUP_INTERVAL"),
 		},
 		Auth: Auth{
 			Mode:             AuthMode(v.GetString("AUTH_MODE")),
@@ -267,11 +239,9 @@ func NewConfig() *Config {
 			LockoutDuration:  v.GetDuration("AUTH_LOCKOUT_DURATION"),
 		},
 		Demo: Demo{
-			Enabled:       v.GetBool("DEMO_MODE"),
-			DBPath:        v.GetString("DEMO_DB_PATH"),
-			ResetInterval: v.GetDuration("DEMO_RESET_INTERVAL"),
-			UseEmbedded:   v.GetBool("DEMO_USE_EMBEDDED"),
-			CoversPath:    v.GetString("DEMO_COVERS_PATH"),
+			Enabled:     v.GetBool("DEMO_MODE"),
+			UseEmbedded: v.GetBool("DEMO_USE_EMBEDDED"),
+			CoversPath:  v.GetString("DEMO_COVERS_PATH"),
 		},
 		Plausible: Plausible{
 			Domain:     v.GetString("PLAUSIBLE_DOMAIN"),

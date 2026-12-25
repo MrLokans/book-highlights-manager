@@ -55,8 +55,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 # Create non-root user for security
 RUN useradd -r -u 1000 -s /sbin/nologin highlights-manager
 
-# Create data directories
-RUN mkdir -p /data/audit && chown -R highlights-manager:highlights-manager /data
+# Create data directory
+RUN mkdir -p /data && chown -R highlights-manager:highlights-manager /data
 
 # Set the Current Working Directory inside the container
 WORKDIR /app
@@ -79,7 +79,6 @@ ENV HOST=0.0.0.0
 ENV PORT=8080
 ENV GIN_MODE=release
 ENV DATABASE_PATH=/data/highlights-manager.db
-ENV AUDIT_DIR=/data/audit
 ENV TEMPLATES_PATH=/app/templates
 ENV STATIC_PATH=/app/static
 

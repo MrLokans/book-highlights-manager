@@ -136,10 +136,6 @@ func TestDefaultConfig(t *testing.T) {
 	cfg := DefaultConfig()
 
 	assert.Equal(t, 2, cfg.Workers)
-	assert.Equal(t, 3, cfg.MaxRetries)
-	assert.Equal(t, time.Minute, cfg.RetryDelay)
-	assert.Equal(t, 5*time.Minute, cfg.TaskTimeout)
 	assert.Equal(t, 15*time.Minute, cfg.ReleaseAfter)
 	assert.Equal(t, time.Hour, cfg.CleanupInterval)
-	assert.Equal(t, 24*time.Hour, cfg.RetentionDuration)
 }

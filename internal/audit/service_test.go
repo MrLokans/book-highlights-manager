@@ -168,40 +168,6 @@ func TestService_GetEvents(t *testing.T) {
 	assert.Len(t, events, 5)
 }
 
-func TestService_DeleteOldEvents(t *testing.T) {
-	svc, db := setupTestService(t)
-
-	// Create old event
-	oldEvent := &entities.AuditEvent{
-		UserID:    1,
-		EventType: entities.AuditEventImport,
-		Action:    "old",
-		Status:    entities.AuditStatusSuccess,
-		CreatedAt: time.Now().Add(-48 * time.Hour),
-	}
-	require.NoError(t, db.Create(oldEvent).Error)
-
-	// Create new event
-	newEvent := &entities.AuditEvent{
-		UserID:    1,
-		EventType: entities.AuditEventDelete,
-		Action:    "new",
-		Status:    entities.AuditStatusSuccess,
-		CreatedAt: time.Now(),
-	}
-	require.NoError(t, db.Create(newEvent).Error)
-
-	// Delete events older than 24 hours
-	deleted, err := svc.DeleteOldEvents(24 * time.Hour)
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), deleted)
-
-	var remaining []entities.AuditEvent
-	db.Find(&remaining)
-	assert.Len(t, remaining, 1)
-	assert.Equal(t, "new", remaining[0].Action)
-}
-
 func TestTruncate(t *testing.T) {
 	tests := []struct {
 		input    string

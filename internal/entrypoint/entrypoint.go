@@ -240,7 +240,7 @@ func Run(cfg *config.Config, version string) {
 
 	sharedTokenStore := initTokenStore(cfg)
 	oauth2Scheduler := initOAuth2(cfg, sharedTokenStore, svc.auditService)
-	taskClient, taskCtxCancel, taskCleanup := initTaskQueue(cfg, svc.metadataEnricher, repos.tags, repos.vocabulary, svc.dictClient, svc.auditService)
+	taskClient, taskCtxCancel, taskCleanup := initTaskQueue(cfg, svc.metadataEnricher, repos.tags, repos.vocabulary, svc.dictClient)
 	if taskCleanup != nil {
 		defer taskCleanup()
 	}
@@ -351,19 +351,15 @@ func initOAuth2(cfg *config.Config, tokenStore *tokenstore.TokenStore, auditServ
 	return s
 }
 
-func initTaskQueue(cfg *config.Config, enricher *metadata.Enricher, tagsCleaner tasks.OrphanTagsCleaner, wordEnricher *vocabularydb.Repository, dictClient dictionary.Client, auditService *audit.Service) (*tasks.Client, context.CancelFunc, func()) {
+func initTaskQueue(cfg *config.Config, enricher *metadata.Enricher, tagsCleaner tasks.OrphanTagsCleaner, wordEnricher *vocabularydb.Repository, dictClient dictionary.Client) (*tasks.Client, context.CancelFunc, func()) {
 	if !cfg.Tasks.Enabled {
 		return nil, nil, nil
 	}
 
 	taskCfg := tasks.Config{
-		Workers:           cfg.Workers,
-		MaxRetries:        cfg.MaxRetries,
-		RetryDelay:        cfg.RetryDelay,
-		TaskTimeout:       cfg.TaskTimeout,
-		ReleaseAfter:      cfg.ReleaseAfter,
-		CleanupInterval:   cfg.CleanupInterval,
-		RetentionDuration: cfg.RetentionDuration,
+		Workers:         cfg.Workers,
+		ReleaseAfter:    cfg.ReleaseAfter,
+		CleanupInterval: cfg.CleanupInterval,
 	}
 
 	client, err := tasks.NewClient(cfg.Path, taskCfg)
@@ -378,7 +374,6 @@ func initTaskQueue(cfg *config.Config, enricher *metadata.Enricher, tagsCleaner 
 		tasks.NewCleanupOrphanTagsQueue(tagsCleaner),
 		tasks.NewEnrichWordQueue(wordEnricher, dictClient),
 		tasks.NewEnrichAllPendingWordsQueue(wordEnricher, dictClient),
-		tasks.NewCleanupAuditEventsQueue(auditService),
 	)
 
 	ctx, cancel := context.WithCancel(context.Background())
@@ -422,7 +417,6 @@ func initDemo(cfg *config.Config) (*demo.Middleware, func()) {
 
 	slog.Info("Extracted embedded demo assets", "path", tempDir)
 	cfg.Path = dbPath
-	cfg.DBPath = dbPath
 	cfg.CoversPath = coversPath
 	cfg.ExportDir = vaultPath
 

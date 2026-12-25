@@ -6,7 +6,7 @@ services:
     ports:
       - "8080:8080"
     volumes:
-      # Persistent data (database and audit logs)
+      # Persistent data (database and cached covers)
       - ./data:/data
       # Mount your Obsidian vault for markdown export
       - ${OBSIDIAN_VAULT_DIR:-./vault}:/vault
@@ -33,4 +33,4 @@ services:
 #
 # 2. Run: docker compose up -d
 #
-# Data is persisted in ./data directory (database + audit logs)
+# Data is persisted in ./data directory (database + cached covers)

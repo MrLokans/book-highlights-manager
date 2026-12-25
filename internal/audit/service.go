@@ -4,7 +4,6 @@ package audit
 import (
 	"encoding/json"
 	"log/slog"
-	"time"
 
 	"github.com/mrlokans/assistant/internal/database/audit"
 	"github.com/mrlokans/assistant/internal/entities"
@@ -176,12 +175,6 @@ func (s *Service) GetEvents(limit, offset int) ([]entities.AuditEvent, int64, er
 // GetEventsByType retrieves audit events filtered by type.
 func (s *Service) GetEventsByType(eventType entities.AuditEventType, limit, offset int) ([]entities.AuditEvent, int64, error) {
 	return s.repo.GetEventsByType(eventType, limit, offset)
-}
-
-// DeleteOldEvents removes events older than the specified duration.
-func (s *Service) DeleteOldEvents(retention time.Duration) (int64, error) {
-	cutoff := time.Now().Add(-retention)
-	return s.repo.DeleteOldEvents(cutoff)
 }
 
 // truncate shortens a string to max length.

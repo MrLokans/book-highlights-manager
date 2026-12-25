@@ -74,11 +74,9 @@ export async function startApp(): Promise<AppInstance> {
   const tmpDir = mkdtempSync(join(tmpdir(), 'e2e-'));
   const dbPath = join(tmpDir, 'app.db');
   const vaultDir = join(tmpDir, 'vault');
-  const auditDir = join(tmpDir, 'audit');
 
   cpSync(SEED_DB, dbPath);
   mkdirSync(vaultDir, { recursive: true });
-  mkdirSync(auditDir, { recursive: true });
 
   const port = await getFreePort();
   const url = `http://127.0.0.1:${port}`;
@@ -91,7 +89,6 @@ export async function startApp(): Promise<AppInstance> {
       HOST: '127.0.0.1',
       OBSIDIAN_VAULT_DIR: vaultDir,
       OBSIDIAN_EXPORT_DIR: vaultDir,
-      AUDIT_DIR: auditDir,
       AUTH_MODE: 'local',
       TOKEN_ENCRYPTION_KEY: TEST_ENCRYPTION_KEY,
       TEMPLATES_PATH: join(PROJECT_ROOT, 'templates'),

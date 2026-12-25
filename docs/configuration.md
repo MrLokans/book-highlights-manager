@@ -10,7 +10,6 @@ All settings are environment variables. In Docker, set them under `environment:`
 | `DATABASE_PATH` | SQLite database location | `/data/highlights-manager.db` (Docker), `./highlights-manager.db` (local) |
 | `HOST` | Bind address | `0.0.0.0` |
 | `PORT` | Server port | `8080` (Docker), `8188` (local) |
-| `AUDIT_RETENTION_DAYS` | Days to keep audit events in database | `30` |
 
 ## Obsidian Sync
 
@@ -50,9 +49,6 @@ Automatically export highlights to your Obsidian vault on a schedule.
 |----------|-------------|---------|
 | `TASKS_ENABLED` | Enable task queue | `true` |
 | `TASK_WORKERS` | Concurrent workers | `2` |
-| `TASK_TIMEOUT` | Task timeout | `5m` |
-| `TASK_MAX_RETRIES` | Max retry attempts | `3` |
-| `TASK_RETRY_DELAY` | Delay between retries | `1m` |
 
 ## Analytics (Optional)
 

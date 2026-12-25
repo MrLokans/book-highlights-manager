@@ -157,44 +157,6 @@ func TestRepository_GetRecentEvents(t *testing.T) {
 	assert.Equal(t, "recent_delete", events[0].Action)
 }
 
-func TestRepository_DeleteOldEvents(t *testing.T) {
-	db := testutil.NewTestDB(t)
-	repo := NewRepository(db)
-
-	now := time.Now()
-
-	// Create old and new events
-	oldEvent := &entities.AuditEvent{
-		UserID:    1,
-		EventType: entities.AuditEventImport,
-		Action:    "old_import",
-		Status:    entities.AuditStatusSuccess,
-		CreatedAt: now.Add(-48 * time.Hour),
-	}
-	newEvent := &entities.AuditEvent{
-		UserID:    1,
-		EventType: entities.AuditEventDelete,
-		Action:    "new_delete",
-		Status:    entities.AuditStatusSuccess,
-		CreatedAt: now.Add(-1 * time.Hour),
-	}
-
-	require.NoError(t, repo.LogEvent(oldEvent))
-	require.NoError(t, repo.LogEvent(newEvent))
-
-	// Delete events older than 24 hours
-	deleted, err := repo.DeleteOldEvents(now.Add(-24 * time.Hour))
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), deleted)
-
-	// Verify only new event remains
-	events, total, err := repo.GetEvents(50, 0)
-	require.NoError(t, err)
-	assert.Equal(t, int64(1), total)
-	assert.Len(t, events, 1)
-	assert.Equal(t, "new_delete", events[0].Action)
-}
-
 func TestRepository_GetEventByID(t *testing.T) {
 	db := testutil.NewTestDB(t)
 	repo := NewRepository(db)

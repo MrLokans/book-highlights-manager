@@ -122,7 +122,6 @@ embed-demo-assets: generate-demo
 demo: generate-demo
 	env -i PATH="$$PATH" HOME="$$HOME" \
 	DEMO_MODE=true \
-	DEMO_DB_PATH=./demo/demo.db \
 	DATABASE_PATH=./demo/demo.db \
 	DEMO_COVERS_PATH=./demo/covers \
 	AUTH_MODE=none \

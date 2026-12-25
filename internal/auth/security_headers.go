@@ -1,7 +1,6 @@
 package auth
 
 import (
-	"fmt"
 	"net/url"
 	"strings"
 
@@ -123,20 +122,4 @@ func extractOrigin(rawURL string) string {
 	}
 
 	return scheme + "://" + parsed.Host
-}
-
-// StrictTransportSecurityMiddleware adds HSTS header for HTTPS-only access.
-// Only enable this when serving over HTTPS, as it will break HTTP access.
-func StrictTransportSecurityMiddleware(maxAge int) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Only set HSTS if the request came over HTTPS
-		if IsHTTPS(c) {
-			// max-age in seconds (31536000 = 1 year)
-			// includeSubDomains protects all subdomains
-			c.Header("Strict-Transport-Security",
-				fmt.Sprintf("max-age=%d; includeSubDomains", maxAge))
-		}
-
-		c.Next()
-	}
 }

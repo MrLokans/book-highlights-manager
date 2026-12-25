@@ -47,14 +47,6 @@ func TestCleanupOrphanTagsProcessor(t *testing.T) {
 	})
 }
 
-// --- Cleanup Audit ---
-
-func TestCleanupAuditEventsTask_Config(t *testing.T) {
-	task := CleanupAuditEventsTask{}
-	cfg := task.Config()
-	assert.Equal(t, "cleanup_audit_events", cfg.Name)
-}
-
 // --- Enrich Word ---
 
 func TestEnrichWordTask_Config(t *testing.T) {
