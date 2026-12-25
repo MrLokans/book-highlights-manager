@@ -52,36 +52,14 @@ type Highlight struct {
 	LocationStart int
 }
 
-// DefaultAnnotationDBPath returns the standard macOS path for Apple Books annotations.
-func DefaultAnnotationDBPath() (string, error) {
-	if runtime.GOOS != "darwin" {
-		return "", fmt.Errorf("apple Books is only available on macOS")
-	}
-
-	homeDir, err := os.UserHomeDir()
-	if err != nil {
-		return "", fmt.Errorf("failed to get home directory: %w", err)
-	}
-
-	annotationDir := filepath.Join(homeDir, "Library", "Containers", "com.apple.iBooksX", "Data", "Documents", "AEAnnotation")
-
-	// Find the .sqlite file in the directory
-	entries, err := os.ReadDir(annotationDir)
-	if err != nil {
-		return "", fmt.Errorf("failed to read annotation directory: %w", err)
-	}
-
-	for _, entry := range entries {
-		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".sqlite" {
-			return filepath.Join(annotationDir, entry.Name()), nil
-		}
-	}
-
-	return "", fmt.Errorf("no .sqlite file found in %s", annotationDir)
-}
+// DefaultAnnotationDBPath returns the standard macOS path for the Apple Books annotation database.
+func DefaultAnnotationDBPath() (string, error) { return findAppleBooksDB("AEAnnotation") }
 
 // DefaultBookDBPath returns the standard macOS path for the Apple Books library database.
-func DefaultBookDBPath() (string, error) {
+func DefaultBookDBPath() (string, error) { return findAppleBooksDB("BKLibrary") }
+
+// findAppleBooksDB returns the .sqlite file in the given Apple Books documents folder.
+func findAppleBooksDB(folder string) (string, error) {
 	if runtime.GOOS != "darwin" {
 		return "", fmt.Errorf("apple Books is only available on macOS")
 	}
@@ -90,22 +68,19 @@ func DefaultBookDBPath() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("failed to get home directory: %w", err)
 	}
+	dir := filepath.Join(homeDir, "Library", "Containers", "com.apple.iBooksX", "Data", "Documents", folder)
 
-	bookDir := filepath.Join(homeDir, "Library", "Containers", "com.apple.iBooksX", "Data", "Documents", "BKLibrary")
-
-	// Find the .sqlite file in the directory
-	entries, err := os.ReadDir(bookDir)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
-		return "", fmt.Errorf("failed to read book directory: %w", err)
+		return "", fmt.Errorf("failed to read Apple Books directory: %w", err)
 	}
-
 	for _, entry := range entries {
 		if !entry.IsDir() && filepath.Ext(entry.Name()) == ".sqlite" {
-			return filepath.Join(bookDir, entry.Name()), nil
+			return filepath.Join(dir, entry.Name()), nil
 		}
 	}
 
-	return "", fmt.Errorf("no .sqlite file found in %s", bookDir)
+	return "", fmt.Errorf("no .sqlite file found in %s", dir)
 }
 
 // NewReader opens the annotation and book databases and validates they are readable.

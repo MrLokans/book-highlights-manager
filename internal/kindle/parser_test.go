@@ -436,7 +436,7 @@ func TestParsePageRange(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			page, end := parsePageRange(tt.input)
+			page, end := parseRange(pagePattern, tt.input)
 			if page != tt.expectedPage {
 				t.Errorf("expected page %d, got %d", tt.expectedPage, page)
 			}
@@ -462,7 +462,7 @@ func TestParseLocationRange(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.input, func(t *testing.T) {
-			loc, end := parseLocationRange(tt.input)
+			loc, end := parseRange(locationPattern, tt.input)
 			if loc != tt.expectedLoc {
 				t.Errorf("expected location %d, got %d", tt.expectedLoc, loc)
 			}

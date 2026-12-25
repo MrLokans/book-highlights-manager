@@ -144,8 +144,8 @@ func (p *Parser) parseEntry(lines []string) (*ClippingEntry, error) {
 	}
 
 	entryType := parseEntryType(metadataLine)
-	page, pageEnd := parsePageRange(metadataLine)
-	location, locationEnd := parseLocationRange(metadataLine)
+	page, pageEnd := parseRange(pagePattern, metadataLine)
+	location, locationEnd := parseRange(locationPattern, metadataLine)
 	addedAt := parseDate(metadataLine)
 
 	// Remaining lines (after blank line): Text content
@@ -212,26 +212,13 @@ func parseEntryType(line string) EntryType {
 	}
 }
 
-func parsePageRange(line string) (page, pageEnd int) {
-	matches := pagePattern.FindStringSubmatch(line)
-	if len(matches) >= 2 {
-		page, _ = strconv.Atoi(matches[1])
-		if len(matches) >= 3 && matches[2] != "" {
-			pageEnd, _ = strconv.Atoi(matches[2])
-		}
+// parseRange reads "12" or "12-15" where pattern matches; end is 0 for a single number.
+func parseRange(pattern *regexp.Regexp, line string) (start, end int) {
+	if matches := pattern.FindStringSubmatch(line); matches != nil {
+		start, _ = strconv.Atoi(matches[1])
+		end, _ = strconv.Atoi(matches[2])
 	}
-	return
-}
-
-func parseLocationRange(line string) (location, locationEnd int) {
-	matches := locationPattern.FindStringSubmatch(line)
-	if len(matches) >= 2 {
-		location, _ = strconv.Atoi(matches[1])
-		if len(matches) >= 3 && matches[2] != "" {
-			locationEnd, _ = strconv.Atoi(matches[2])
-		}
-	}
-	return
+	return start, end
 }
 
 func parseDate(line string) time.Time {
