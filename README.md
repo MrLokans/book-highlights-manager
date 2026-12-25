@@ -10,6 +10,18 @@ Your book highlights are scattered across reading apps. Highlights Manager colle
 - **In the library:** browse and search highlights, tag books, mark favourites, fill in covers and metadata from OpenLibrary, build a vocabulary list from words you highlighted
 - **Exports to:** Obsidian-ready Markdown with YAML frontmatter, as a scheduled sync into your vault or a ZIP download
 
+## Screenshots
+
+![Library: your books with covers, tags and highlight counts, with search and an Export all button](docs/screenshots/library.webp)
+
+![A book page: its highlights with page numbers, favourites and tags](docs/screenshots/book.webp)
+
+| | |
+|:-:|:-:|
+| ![Vocabulary: words from your books with their definitions](docs/screenshots/vocabulary.webp) | ![Import: upload files from Kindle, Readwise or Apple Books](docs/screenshots/import.webp) |
+
+<sub>All screenshots use the demo data.</sub>
+
 ## Try it
 
 Open the [live demo](https://highlights-demo.mrlokans.work/) (read-only, public-domain books), or run the same demo locally:
