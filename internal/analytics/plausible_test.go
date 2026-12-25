@@ -344,3 +344,16 @@ func TestParseExtensions(t *testing.T) {
 		})
 	}
 }
+
+func TestPlausibleStore_NoExtensionsOverridesEnvironment(t *testing.T) {
+	db, err := database.NewDatabase(t.TempDir() + "/plausible.db")
+	require.NoError(t, err)
+	defer db.Close()
+	store := NewPlausibleStore(settings.NewRepository(db.DB), config.Plausible{Extensions: "outbound-links"})
+
+	require.NoError(t, store.SetExtensions(nil))
+
+	info := store.GetSettingsInfo()
+	assert.Empty(t, info.Extensions)
+	assert.Equal(t, "database", info.ExtensionsSource)
+}

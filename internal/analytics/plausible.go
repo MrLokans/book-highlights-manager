@@ -123,9 +123,9 @@ func (s *PlausibleStore) getScriptURL() (string, string) {
 }
 
 func (s *PlausibleStore) getExtensions() ([]string, string) {
-	// Database first
+	// Database first; a saved empty value means all were unticked
 	setting, err := s.db.GetSetting(entities.SettingKeyPlausibleExtensions)
-	if err == nil && setting.Value != "" {
+	if err == nil {
 		return parseExtensions(setting.Value), "database"
 	}
 
