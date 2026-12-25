@@ -199,53 +199,6 @@ func TestSessionManager_DestroySession(t *testing.T) {
 	handler.ServeHTTP(rr, req)
 }
 
-func TestSessionManager_GetSessionData(t *testing.T) {
-	sm, _ := setupSessionManager(t)
-
-	user := &entities.User{
-		ID:       999,
-		Username: "datauser",
-		Email:    "data@example.com",
-		Role:     entities.UserRoleAdmin,
-	}
-
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	rr := httptest.NewRecorder()
-
-	handler := sm.LoadAndSave(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		// Before login, GetSessionData should return nil
-		data := sm.GetSessionData(r)
-		if data != nil {
-			t.Error("GetSessionData should return nil for unauthenticated request")
-		}
-
-		// Create session
-		if err := sm.CreateSession(r, user); err != nil {
-			t.Fatalf("failed to create session: %v", err)
-		}
-
-		// After login, GetSessionData should return data
-		data = sm.GetSessionData(r)
-		if data == nil {
-			t.Fatal("GetSessionData should not return nil after login")
-		}
-
-		if data.UserID != user.ID {
-			t.Errorf("Expected user ID %d, got %d", user.ID, data.UserID)
-		}
-		if data.Username != user.Username {
-			t.Errorf("Expected username '%s', got '%s'", user.Username, data.Username)
-		}
-		if data.LoginAt.IsZero() {
-			t.Error("LoginAt should not be zero")
-		}
-
-		w.WriteHeader(http.StatusOK)
-	}))
-
-	handler.ServeHTTP(rr, req)
-}
-
 func TestSessionManager_SecureCookieConfig(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	if err != nil {

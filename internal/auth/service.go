@@ -24,8 +24,6 @@ var (
 	ErrUserExists       = errors.New("user already exists")
 	ErrInvalidToken     = errors.New("invalid token")
 	ErrTokenExpired     = errors.New("token expired")
-	ErrAuthRequired     = errors.New("authentication required")
-	ErrNoUsers          = errors.New("no users exist")
 	ErrUsernameRequired = errors.New("username is required")
 	ErrEmailRequired    = errors.New("email is required")
 	ErrPasswordRequired = errors.New("password is required")
@@ -271,19 +269,7 @@ func (s *Service) HasUsers() (bool, error) {
 	return count > 0, nil
 }
 
-// GetUserCount returns the number of users in the database.
-func (s *Service) GetUserCount() (int64, error) {
-	var count int64
-	err := s.db.Model(&entities.User{}).Count(&count).Error
-	return count, err
-}
-
 // IsAuthEnabled returns true if authentication is required.
 func (s *Service) IsAuthEnabled() bool {
 	return s.config.Mode == config.AuthModeLocal
-}
-
-// GetAuthMode returns the current authentication mode.
-func (s *Service) GetAuthMode() config.AuthMode {
-	return s.config.Mode
 }

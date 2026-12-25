@@ -247,41 +247,6 @@ func TestMiddleware_BearerAuth_MalformedHeader(t *testing.T) {
 	}
 }
 
-func TestMiddleware_RequireAuth(t *testing.T) {
-	middleware, service, _ := setupMiddleware(t, config.AuthModeLocal)
-
-	// Create a user with a token
-	user, _ := service.CreateUser("authuser", "auth@example.com", "password12345")
-	token, _ := service.GenerateToken(user.ID)
-
-	router := gin.New()
-	router.Use(middleware.Handler())
-
-	// Protected route using RequireAuth
-	router.GET("/must-auth", middleware.RequireAuth(), func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
-
-	// Test without auth
-	req := httptest.NewRequest(http.MethodGet, "/must-auth", nil)
-	rr := httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusFound { // Redirect to login
-		t.Errorf("Expected redirect (302) without auth, got %d", rr.Code)
-	}
-
-	// Test with auth
-	req = httptest.NewRequest(http.MethodGet, "/must-auth", nil)
-	req.Header.Set("Authorization", "Bearer "+token)
-	rr = httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Errorf("Expected 200 with valid auth, got %d", rr.Code)
-	}
-}
-
 func TestGetUserID_NoAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -310,30 +275,6 @@ func TestGetType_NoAuth(t *testing.T) {
 	if authType != TypeNone {
 		t.Errorf("Expected TypeNone, got %s", authType)
 	}
-}
-
-func TestIsAuthenticated(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	t.Run("not authenticated", func(t *testing.T) {
-		c, _ := gin.CreateTestContext(httptest.NewRecorder())
-		c.Set(ContextKeyType, TypeNone)
-
-		// When auth type is none, user is considered "authenticated" (auth is disabled)
-		if !IsAuthenticated(c) {
-			t.Error("Expected IsAuthenticated to return true when auth is disabled")
-		}
-	})
-
-	t.Run("authenticated with user ID", func(t *testing.T) {
-		c, _ := gin.CreateTestContext(httptest.NewRecorder())
-		c.Set(ContextKeyUserID, uint(123))
-		c.Set(ContextKeyType, TypeSession)
-
-		if !IsAuthenticated(c) {
-			t.Error("Expected IsAuthenticated to return true when user ID is set")
-		}
-	})
 }
 
 func TestMiddleware_AcceptHeader_JSON(t *testing.T) {

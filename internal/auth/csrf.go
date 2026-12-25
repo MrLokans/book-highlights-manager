@@ -8,12 +8,6 @@ import (
 	"github.com/gorilla/csrf"
 )
 
-// CSRFTemplateField is the template function name for getting the CSRF token field.
-const CSRFTemplateField = "csrfField"
-
-// CSRFTokenHeader is the header name for CSRF token in AJAX requests.
-const CSRFTokenHeader = "X-CSRF-Token" //nolint:gosec // G101: not a credential, just an HTTP header name
-
 // CSRFMiddleware creates a Gin middleware for CSRF protection.
 // It skips CSRF checks for:
 // - API routes with valid Bearer token authentication
@@ -138,13 +132,4 @@ func GetCSRFToken(c *gin.Context) string {
 		}
 	}
 	return ""
-}
-
-// CSRFTokenField returns an HTML hidden input field with the CSRF token.
-func CSRFTokenField(c *gin.Context) string {
-	token := GetCSRFToken(c)
-	if token == "" {
-		return ""
-	}
-	return `<input type="hidden" name="gorilla.csrf.Token" value="` + token + `">`
 }

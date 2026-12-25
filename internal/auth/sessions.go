@@ -104,26 +104,3 @@ func (sm *SessionManager) GetUsername(r *http.Request) string {
 func (sm *SessionManager) IsAuthenticated(r *http.Request) bool {
 	return sm.GetUserID(r) != 0
 }
-
-// SessionData holds the session information for a request.
-type SessionData struct {
-	UserID   uint
-	Username string
-	LoginAt  time.Time
-}
-
-// GetSessionData retrieves all session data at once.
-func (sm *SessionManager) GetSessionData(r *http.Request) *SessionData {
-	userID := sm.GetUserID(r)
-	if userID == 0 {
-		return nil
-	}
-
-	loginAt, _ := sm.Get(r.Context(), SessionKeyLoginAt).(time.Time)
-
-	return &SessionData{
-		UserID:   userID,
-		Username: sm.GetUsername(r),
-		LoginAt:  loginAt,
-	}
-}

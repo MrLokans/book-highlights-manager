@@ -202,26 +202,6 @@ func (m *Middleware) isAPIRequest(c *gin.Context) bool {
 	return false
 }
 
-// RequireAuth returns a middleware that requires authentication.
-// Use this for routes that must be protected even if they're not in the default list.
-func (m *Middleware) RequireAuth() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		userID := GetUserID(c)
-		if userID == 0 && m.config.Mode == config.AuthModeLocal {
-			if m.isAPIRequest(c) {
-				c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
-					"error": "authentication required",
-				})
-			} else {
-				c.Redirect(http.StatusFound, loginURL(c))
-				c.Abort()
-			}
-			return
-		}
-		c.Next()
-	}
-}
-
 // Helper functions to extract auth data from Gin context
 
 // GetUserID retrieves the authenticated user's ID from the context.
@@ -253,11 +233,6 @@ func GetType(c *gin.Context) Type {
 		}
 	}
 	return TypeNone
-}
-
-// IsAuthenticated returns true if the request is authenticated.
-func IsAuthenticated(c *gin.Context) bool {
-	return GetUserID(c) != 0 || GetType(c) == TypeNone
 }
 
 // loginURL sends the user to /login and back to the full original URL afterwards,

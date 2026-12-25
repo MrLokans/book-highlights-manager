@@ -1,11 +1,8 @@
 package auth
 
 import (
-	"net/http"
 	"sync"
 	"time"
-
-	"github.com/gin-gonic/gin"
 )
 
 // RateLimiter provides rate limiting for login attempts.
@@ -32,16 +29,6 @@ type RateLimitConfig struct {
 	WindowDuration  time.Duration // Time window for counting attempts (default: 15m)
 	LockoutDuration time.Duration // How long to lock out after max attempts (default: 30m)
 	CleanupInterval time.Duration // How often to clean up expired records (default: 5m)
-}
-
-// DefaultRateLimitConfig returns sensible defaults for rate limiting.
-func DefaultRateLimitConfig() RateLimitConfig {
-	return RateLimitConfig{
-		MaxAttempts:     5,
-		WindowDuration:  15 * time.Minute,
-		LockoutDuration: 30 * time.Minute,
-		CleanupInterval: 5 * time.Minute,
-	}
 }
 
 // NewRateLimiter creates a new rate limiter with the given configuration.
@@ -194,42 +181,4 @@ func (rl *RateLimiter) cleanup() {
 			delete(rl.attempts, key)
 		}
 	}
-}
-
-// RateLimitMiddleware creates Gin middleware for rate limiting login attempts.
-// It should be applied only to the login route.
-func (rl *RateLimiter) RateLimitMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		// Only check on POST (actual login attempt)
-		if c.Request.Method != http.MethodPost {
-			c.Next()
-			return
-		}
-
-		// Get IP and username
-		ip := c.ClientIP()
-		username := c.PostForm("username")
-		if username == "" {
-			c.Next()
-			return
-		}
-
-		// Check rate limit
-		allowed, retryAfter := rl.Allow(ip, username)
-		if !allowed {
-			c.Header("Retry-After", retryAfter.String())
-			c.AbortWithStatusJSON(http.StatusTooManyRequests, gin.H{
-				"error":       "too many login attempts",
-				"retry_after": retryAfter.String(),
-			})
-			return
-		}
-
-		c.Next()
-	}
-}
-
-// GetClientIP extracts the client IP from a gin context (exported for use in handlers).
-func GetClientIP(c *gin.Context) string {
-	return c.ClientIP()
 }

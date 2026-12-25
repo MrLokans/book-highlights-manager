@@ -171,28 +171,6 @@ func TestGetCSRFToken_WithToken(t *testing.T) {
 	}
 }
 
-func TestCSRFTokenField_NoToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-
-	field := CSRFTokenField(c)
-	if field != "" {
-		t.Errorf("Expected empty field, got '%s'", field)
-	}
-}
-
-func TestCSRFTokenField_WithToken(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Set("csrf_token", "abc123")
-
-	field := CSRFTokenField(c)
-	expected := `<input type="hidden" name="gorilla.csrf.Token" value="abc123">`
-	if field != expected {
-		t.Errorf("Expected '%s', got '%s'", expected, field)
-	}
-}
-
 func TestCSRFErrorHandler_JSON(t *testing.T) {
 	rr := httptest.NewRecorder()
 	req := httptest.NewRequest(http.MethodPost, "/", nil)
