@@ -66,21 +66,23 @@ func NewClientWithOptions(tokenSource oauth2.TokenSource, opts ...Option) *Clien
 	return c
 }
 
+type listFolderEntry struct {
+	Tag            string    `json:".tag"`
+	Name           string    `json:"name"`
+	PathLower      string    `json:"path_lower"`
+	PathDisplay    string    `json:"path_display"`
+	ID             string    `json:"id"`
+	ClientModified time.Time `json:"client_modified"`
+	ServerModified time.Time `json:"server_modified"`
+	Size           int64     `json:"size"`
+	ContentHash    string    `json:"content_hash"`
+}
+
 // listFolderResponse represents the response from list_folder API
 type listFolderResponse struct {
-	Entries []struct {
-		Tag            string    `json:".tag"`
-		Name           string    `json:"name"`
-		PathLower      string    `json:"path_lower"`
-		PathDisplay    string    `json:"path_display"`
-		ID             string    `json:"id"`
-		ClientModified time.Time `json:"client_modified"`
-		ServerModified time.Time `json:"server_modified"`
-		Size           int64     `json:"size"`
-		ContentHash    string    `json:"content_hash"`
-	} `json:"entries"`
-	Cursor  string `json:"cursor"`
-	HasMore bool   `json:"has_more"`
+	Entries []listFolderEntry `json:"entries"`
+	Cursor  string            `json:"cursor"`
+	HasMore bool              `json:"has_more"`
 }
 
 // List returns entries in the specified Dropbox directory.
@@ -103,40 +105,16 @@ func (c *Client) List(ctx context.Context, path string) ([]storage.FileInfo, err
 		"include_non_downloadable_files":      false,
 	}
 
-	bodyBytes, err := json.Marshal(requestBody)
+	listResp, err := c.postList(ctx, token, "/files/list_folder", requestBody)
 	if err != nil {
-		return nil, fmt.Errorf("failed to marshal request: %w", err)
-	}
-
-	req, err := http.NewRequestWithContext(ctx, "POST", c.apiURL+"/files/list_folder", bytes.NewReader(bodyBytes))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create request: %w", err)
-	}
-
-	req.Header.Set("Authorization", "Bearer "+token)
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to list folder: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(resp.Body)
-		return nil, fmt.Errorf("dropbox API error (status %d): %s", resp.StatusCode, string(body))
-	}
-
-	var listResp listFolderResponse
-	if err := json.NewDecoder(resp.Body).Decode(&listResp); err != nil {
-		return nil, fmt.Errorf("failed to decode response: %w", err)
+		return nil, err
 	}
 
 	allEntries = append(allEntries, convertEntries(listResp.Entries)...)
 
 	// Handle pagination
 	for listResp.HasMore {
-		listResp, err = c.listFolderContinue(ctx, token, listResp.Cursor)
+		listResp, err = c.postList(ctx, token, "/files/list_folder/continue", map[string]string{"cursor": listResp.Cursor})
 		if err != nil {
 			return nil, err
 		}
@@ -146,17 +124,13 @@ func (c *Client) List(ctx context.Context, path string) ([]storage.FileInfo, err
 	return allEntries, nil
 }
 
-func (c *Client) listFolderContinue(ctx context.Context, token, cursor string) (listFolderResponse, error) {
-	requestBody := map[string]string{
-		"cursor": cursor,
-	}
-
+func (c *Client) postList(ctx context.Context, token, endpoint string, requestBody any) (listFolderResponse, error) {
 	bodyBytes, err := json.Marshal(requestBody)
 	if err != nil {
 		return listFolderResponse{}, fmt.Errorf("failed to marshal request: %w", err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", c.apiURL+"/files/list_folder/continue", bytes.NewReader(bodyBytes))
+	req, err := http.NewRequestWithContext(ctx, "POST", c.apiURL+endpoint, bytes.NewReader(bodyBytes))
 	if err != nil {
 		return listFolderResponse{}, fmt.Errorf("failed to create request: %w", err)
 	}
@@ -166,7 +140,7 @@ func (c *Client) listFolderContinue(ctx context.Context, token, cursor string) (
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return listFolderResponse{}, fmt.Errorf("failed to continue listing: %w", err)
+		return listFolderResponse{}, fmt.Errorf("failed to list folder: %w", err)
 	}
 	defer resp.Body.Close()
 
@@ -183,17 +157,7 @@ func (c *Client) listFolderContinue(ctx context.Context, token, cursor string) (
 	return listResp, nil
 }
 
-func convertEntries(entries []struct {
-	Tag            string    `json:".tag"`
-	Name           string    `json:"name"`
-	PathLower      string    `json:"path_lower"`
-	PathDisplay    string    `json:"path_display"`
-	ID             string    `json:"id"`
-	ClientModified time.Time `json:"client_modified"`
-	ServerModified time.Time `json:"server_modified"`
-	Size           int64     `json:"size"`
-	ContentHash    string    `json:"content_hash"`
-}) []storage.FileInfo {
+func convertEntries(entries []listFolderEntry) []storage.FileInfo {
 	result := make([]storage.FileInfo, len(entries))
 	for i, e := range entries {
 		result[i] = storage.FileInfo{

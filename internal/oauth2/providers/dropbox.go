@@ -92,56 +92,7 @@ func (p *DropboxProvider) ExchangeCode(ctx context.Context, code, codeVerifier, 
 		data.Set("redirect_uri", redirectURL)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, "POST", p.tokenURL, strings.NewReader(data.Encode()))
-	if err != nil {
-		return nil, fmt.Errorf("failed to create token request: %w", err)
-	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-
-	resp, err := p.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("failed to exchange code: %w", err)
-	}
-	defer resp.Body.Close()
-
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return nil, fmt.Errorf("failed to read response: %w", err)
-	}
-
-	if resp.StatusCode != http.StatusOK {
-		var errResp struct {
-			Error            string `json:"error"`
-			ErrorDescription string `json:"error_description"`
-		}
-		if json.Unmarshal(body, &errResp) == nil && errResp.Error != "" {
-			return nil, fmt.Errorf("token exchange failed: %s - %s", errResp.Error, errResp.ErrorDescription)
-		}
-		return nil, fmt.Errorf("token exchange failed with status %d: %s", resp.StatusCode, string(body))
-	}
-
-	var tokenResp struct {
-		AccessToken  string `json:"access_token"`
-		TokenType    string `json:"token_type"`
-		ExpiresIn    int    `json:"expires_in"`
-		RefreshToken string `json:"refresh_token"`
-		Scope        string `json:"scope"`
-		UID          string `json:"uid"`
-		AccountID    string `json:"account_id"`
-	}
-
-	if err := json.Unmarshal(body, &tokenResp); err != nil {
-		return nil, fmt.Errorf("failed to parse token response: %w", err)
-	}
-
-	return &oauth2.TokenResponse{
-		AccessToken:  tokenResp.AccessToken,
-		RefreshToken: tokenResp.RefreshToken,
-		TokenType:    tokenResp.TokenType,
-		ExpiresIn:    tokenResp.ExpiresIn,
-		Scope:        tokenResp.Scope,
-		AccountID:    tokenResp.AccountID,
-	}, nil
+	return p.requestToken(ctx, data, "token exchange")
 }
 
 // RefreshToken exchanges a refresh token for new access credentials.
@@ -151,15 +102,20 @@ func (p *DropboxProvider) RefreshToken(ctx context.Context, refreshToken string)
 	data.Set("refresh_token", refreshToken)
 	data.Set("client_id", p.appKey)
 
+	// Dropbox refresh doesn't return a new refresh token
+	return p.requestToken(ctx, data, "token refresh")
+}
+
+func (p *DropboxProvider) requestToken(ctx context.Context, data url.Values, action string) (*oauth2.TokenResponse, error) {
 	req, err := http.NewRequestWithContext(ctx, "POST", p.tokenURL, strings.NewReader(data.Encode()))
 	if err != nil {
-		return nil, fmt.Errorf("failed to create refresh request: %w", err)
+		return nil, fmt.Errorf("failed to create %s request: %w", action, err)
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
 	resp, err := p.httpClient.Do(req)
 	if err != nil {
-		return nil, fmt.Errorf("failed to refresh token: %w", err)
+		return nil, fmt.Errorf("%s failed: %w", action, err)
 	}
 	defer resp.Body.Close()
 
@@ -174,26 +130,30 @@ func (p *DropboxProvider) RefreshToken(ctx context.Context, refreshToken string)
 			ErrorDescription string `json:"error_description"`
 		}
 		if json.Unmarshal(body, &errResp) == nil && errResp.Error != "" {
-			return nil, fmt.Errorf("token refresh failed: %s - %s", errResp.Error, errResp.ErrorDescription)
+			return nil, fmt.Errorf("%s failed: %s - %s", action, errResp.Error, errResp.ErrorDescription)
 		}
-		return nil, fmt.Errorf("token refresh failed with status %d: %s", resp.StatusCode, string(body))
+		return nil, fmt.Errorf("%s failed with status %d: %s", action, resp.StatusCode, string(body))
 	}
 
 	var tokenResp struct {
-		AccessToken string `json:"access_token"`
-		TokenType   string `json:"token_type"`
-		ExpiresIn   int    `json:"expires_in"`
+		AccessToken  string `json:"access_token"`
+		TokenType    string `json:"token_type"`
+		ExpiresIn    int    `json:"expires_in"`
+		RefreshToken string `json:"refresh_token"`
+		Scope        string `json:"scope"`
+		AccountID    string `json:"account_id"`
 	}
-
 	if err := json.Unmarshal(body, &tokenResp); err != nil {
-		return nil, fmt.Errorf("failed to parse refresh response: %w", err)
+		return nil, fmt.Errorf("failed to parse %s response: %w", action, err)
 	}
 
-	// Dropbox refresh doesn't return a new refresh token
 	return &oauth2.TokenResponse{
-		AccessToken: tokenResp.AccessToken,
-		TokenType:   tokenResp.TokenType,
-		ExpiresIn:   tokenResp.ExpiresIn,
+		AccessToken:  tokenResp.AccessToken,
+		RefreshToken: tokenResp.RefreshToken,
+		TokenType:    tokenResp.TokenType,
+		ExpiresIn:    tokenResp.ExpiresIn,
+		Scope:        tokenResp.Scope,
+		AccountID:    tokenResp.AccountID,
 	}, nil
 }
 
