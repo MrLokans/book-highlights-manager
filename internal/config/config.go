@@ -1,10 +1,11 @@
-// Package config manages Viper-based application configuration from environment variables.
+// Package config reads application configuration from environment variables.
 package config
 
 import (
+	"cmp"
+	"os"
+	"strconv"
 	"time"
-
-	"github.com/spf13/viper"
 )
 
 // AuthMode controls which authentication backend is used.
@@ -16,7 +17,7 @@ const (
 	AuthModeLocal AuthMode = "local" // Local user database with sessions
 )
 
-// Configuration sections populated from environment variables via Viper.
+// Configuration sections populated from environment variables.
 type (
 	// Config is the top-level application configuration.
 	Config struct {
@@ -37,7 +38,7 @@ type (
 
 	// HTTP configures the web server binding.
 	HTTP struct {
-		Port int32
+		Port int
 		Host string
 		// ClientIPHeader names a header set by a trusted CDN with the real client IP
 		// (e.g. CF-Connecting-IP behind Cloudflare). Empty: use the TCP peer address.
@@ -114,120 +115,98 @@ type (
 	}
 )
 
-// getObsidianExportDir returns the export directory, checking both new and legacy env vars
-func getObsidianExportDir(v *viper.Viper) string {
-	// Prefer new env var name
-	if dir := v.GetString("OBSIDIAN_EXPORT_DIR"); dir != "" {
-		return dir
+// env returns the variable, or def when it is unset or empty.
+func env(key, def string) string {
+	return cmp.Or(os.Getenv(key), def)
+}
+
+// The typed readers below turn a malformed value into zero/false, not the default.
+
+func envInt(key, def string) int {
+	n, err := strconv.ParseInt(env(key, def), 0, 0)
+	if err != nil {
+		return 0
 	}
-	// Fall back to legacy env var for backward compatibility
-	return v.GetString("OBSIDIAN_VAULT_DIR")
+	return int(n)
+}
+
+func envBool(key, def string) bool {
+	b, _ := strconv.ParseBool(env(key, def))
+	return b
+}
+
+func envDuration(key, def string) time.Duration {
+	value := env(key, def)
+	d, err := time.ParseDuration(value)
+	if err != nil {
+		// A bare number is nanoseconds, so it can't become 0, which may mean "no limit"
+		d, _ = time.ParseDuration(value + "ns")
+	}
+	return d
 }
 
 // NewConfig reads configuration from environment variables with sensible defaults.
 func NewConfig() *Config {
-	v := viper.New()
-	v.AutomaticEnv()
-	v.SetDefault("port", 8188)
-	v.SetDefault("host", "0.0.0.0")
-	v.SetDefault("shutdown_timeout_in_seconds", 2)
-	v.SetDefault("obsidian_export_dir", "")
-	v.SetDefault("database_path", DefaultDatabasePath)
-	v.SetDefault("templates_path", "./templates")
-	v.SetDefault("static_path", "./static")
-	v.SetDefault("moonreader_dropbox_path", "/Apps/Books/.Moon+/Backup")
-
-	// Demo mode defaults
-	v.SetDefault("demo_mode", false)
-	v.SetDefault("demo_use_embedded", false)
-
-	// Plausible Analytics defaults
-	v.SetDefault("plausible_domain", "")
-	v.SetDefault("plausible_script_url", "https://plausible.io/js/script.js")
-	v.SetDefault("plausible_extensions", "")
-
-	// Auth defaults
-	v.SetDefault("auth_mode", "none")
-	v.SetDefault("auth_session_secret", "")       // Auto-generated if empty
-	v.SetDefault("auth_session_lifetime", "24h")  // 24 hours
-	v.SetDefault("auth_token_expiry", "720h")     // 30 days
-	v.SetDefault("auth_bcrypt_cost", 12)          // bcrypt cost factor
-	v.SetDefault("auth_secure_cookies", true)     // HTTPS-only cookies
-	v.SetDefault("auth_max_login_attempts", 5)    // Max failed attempts
-	v.SetDefault("auth_rate_limit_window", "15m") // Window for counting attempts
-	v.SetDefault("auth_lockout_duration", "30m")  // Lockout duration
-
-	// OAuth2 defaults
-	v.SetDefault("oauth2_refresh_enabled", true)
-	v.SetDefault("oauth2_check_interval", "30m")
-	v.SetDefault("oauth2_refresh_margin", "15m")
-
-	// Task queue defaults
-	v.SetDefault("tasks_enabled", true)
-	v.SetDefault("task_workers", 2)
-	v.SetDefault("task_release_after", "15m")
-	v.SetDefault("task_cleanup_interval", "1h")
-
 	return &Config{
 		HTTP: HTTP{
-			Port: v.GetInt32("PORT"),
-			Host: v.GetString("HOST"),
+			Port: envInt("PORT", "8188"),
+			Host: env("HOST", "0.0.0.0"),
 
-			ClientIPHeader: v.GetString("CLIENT_IP_HEADER"),
+			ClientIPHeader: os.Getenv("CLIENT_IP_HEADER"),
 		},
 		Obsidian: Obsidian{
-			ExportDir: getObsidianExportDir(v),
+			ExportDir: env("OBSIDIAN_EXPORT_DIR", os.Getenv("OBSIDIAN_VAULT_DIR")), // legacy name as fallback
 		},
 		Global: Global{
-			ShutdownTimeoutInSeconds: v.GetInt("SHUTDOWN_TIMEOUT_IN_SECONDS"),
+			ShutdownTimeoutInSeconds: envInt("SHUTDOWN_TIMEOUT_IN_SECONDS", "2"),
 		},
 		Readwise: Readwise{
-			Token: v.GetString("READWISE_TOKEN"),
+			Token: os.Getenv("READWISE_TOKEN"),
 		},
 		Database: Database{
-			Path: v.GetString("DATABASE_PATH"),
+			Path: env("DATABASE_PATH", DefaultDatabasePath),
 		},
 		UI: UI{
-			TemplatesPath: v.GetString("TEMPLATES_PATH"),
-			StaticPath:    v.GetString("STATIC_PATH"),
+			TemplatesPath: env("TEMPLATES_PATH", "./templates"),
+			StaticPath:    env("STATIC_PATH", "./static"),
 		},
 		Dropbox: Dropbox{
-			AppKey: v.GetString("DROPBOX_APP_KEY"),
+			AppKey: os.Getenv("DROPBOX_APP_KEY"),
 		},
 		MoonReader: MoonReader{
-			DropboxPath: v.GetString("MOONREADER_DROPBOX_PATH"),
+			DropboxPath: env("MOONREADER_DROPBOX_PATH", "/Apps/Books/.Moon+/Backup"),
 		},
 		Tasks: Tasks{
-			Enabled:         v.GetBool("TASKS_ENABLED"),
-			Workers:         v.GetInt("TASK_WORKERS"),
-			ReleaseAfter:    v.GetDuration("TASK_RELEASE_AFTER"),
-			CleanupInterval: v.GetDuration("TASK_CLEANUP_INTERVAL"),
+			Enabled:         envBool("TASKS_ENABLED", "true"),
+			Workers:         envInt("TASK_WORKERS", "2"),
+			ReleaseAfter:    envDuration("TASK_RELEASE_AFTER", "15m"),
+			CleanupInterval: envDuration("TASK_CLEANUP_INTERVAL", "1h"),
 		},
 		Auth: Auth{
-			Mode:             AuthMode(v.GetString("AUTH_MODE")),
-			SessionSecret:    v.GetString("AUTH_SESSION_SECRET"),
-			SessionLifetime:  v.GetDuration("AUTH_SESSION_LIFETIME"),
-			TokenExpiry:      v.GetDuration("AUTH_TOKEN_EXPIRY"),
-			BcryptCost:       v.GetInt("AUTH_BCRYPT_COST"),
-			SecureCookies:    v.GetBool("AUTH_SECURE_COOKIES"),
-			MaxLoginAttempts: v.GetInt("AUTH_MAX_LOGIN_ATTEMPTS"),
-			RateLimitWindow:  v.GetDuration("AUTH_RATE_LIMIT_WINDOW"),
-			LockoutDuration:  v.GetDuration("AUTH_LOCKOUT_DURATION"),
+			Mode:             AuthMode(env("AUTH_MODE", "none")),
+			SessionSecret:    os.Getenv("AUTH_SESSION_SECRET"),
+			SessionLifetime:  envDuration("AUTH_SESSION_LIFETIME", "24h"),
+			TokenExpiry:      envDuration("AUTH_TOKEN_EXPIRY", "720h"),
+			BcryptCost:       envInt("AUTH_BCRYPT_COST", "12"),
+			SecureCookies:    envBool("AUTH_SECURE_COOKIES", "true"),
+			MaxLoginAttempts: envInt("AUTH_MAX_LOGIN_ATTEMPTS", "5"),
+			RateLimitWindow:  envDuration("AUTH_RATE_LIMIT_WINDOW", "15m"),
+			LockoutDuration:  envDuration("AUTH_LOCKOUT_DURATION", "30m"),
 		},
 		Demo: Demo{
-			Enabled:     v.GetBool("DEMO_MODE"),
-			UseEmbedded: v.GetBool("DEMO_USE_EMBEDDED"),
-			CoversPath:  v.GetString("DEMO_COVERS_PATH"),
+			Enabled:     envBool("DEMO_MODE", "false"),
+			UseEmbedded: envBool("DEMO_USE_EMBEDDED", "false"),
+			CoversPath:  os.Getenv("DEMO_COVERS_PATH"),
 		},
 		Plausible: Plausible{
-			Domain:     v.GetString("PLAUSIBLE_DOMAIN"),
-			ScriptURL:  v.GetString("PLAUSIBLE_SCRIPT_URL"),
-			Extensions: v.GetString("PLAUSIBLE_EXTENSIONS"),
+			Domain:     os.Getenv("PLAUSIBLE_DOMAIN"),
+			ScriptURL:  env("PLAUSIBLE_SCRIPT_URL", "https://plausible.io/js/script.js"),
+			Extensions: os.Getenv("PLAUSIBLE_EXTENSIONS"),
 		},
 		OAuth2: OAuth2{
-			RefreshEnabled: v.GetBool("OAUTH2_REFRESH_ENABLED"),
-			CheckInterval:  v.GetDuration("OAUTH2_CHECK_INTERVAL"),
-			RefreshMargin:  v.GetDuration("OAUTH2_REFRESH_MARGIN"),
+			RefreshEnabled: envBool("OAUTH2_REFRESH_ENABLED", "true"),
+			CheckInterval:  envDuration("OAUTH2_CHECK_INTERVAL", "30m"),
+			RefreshMargin:  envDuration("OAUTH2_REFRESH_MARGIN", "15m"),
 		},
 	}
 }

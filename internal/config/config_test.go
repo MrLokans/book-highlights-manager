@@ -2,11 +2,12 @@ package config
 
 import (
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
 
-// Note: NewConfig uses viper.AutomaticEnv(), so tests that check defaults
+// Note: NewConfig reads the real environment, so tests that check defaults
 // must explicitly clear env vars that might be set in .env-local.
 
 func TestNewConfig_ReturnsNonNil(t *testing.T) {
@@ -20,7 +21,7 @@ func TestNewConfig_HTTPDefaults(t *testing.T) {
 
 	cfg := NewConfig()
 
-	assert.Equal(t, int32(8188), cfg.Port)
+	assert.Equal(t, 8188, cfg.Port)
 	assert.Equal(t, "0.0.0.0", cfg.Host)
 }
 
@@ -134,7 +135,7 @@ func TestNewConfig_EnvOverrides(t *testing.T) {
 
 	cfg := NewConfig()
 
-	assert.Equal(t, int32(9999), cfg.Port)
+	assert.Equal(t, 9999, cfg.Port)
 	assert.Equal(t, "127.0.0.1", cfg.Host)
 	assert.Equal(t, "/tmp/test.db", cfg.Path)
 	assert.Equal(t, "my-token", cfg.Token)
@@ -191,4 +192,24 @@ func TestNewConfig_EmptyWithoutEnv(t *testing.T) {
 func TestAuthMode_Constants(t *testing.T) {
 	assert.Equal(t, AuthMode("none"), AuthModeNone)
 	assert.Equal(t, AuthMode("local"), AuthModeLocal)
+}
+
+func TestNewConfig_UnusualValues(t *testing.T) {
+	t.Setenv("AUTH_SESSION_LIFETIME", "1h30m")
+	t.Setenv("AUTH_TOKEN_EXPIRY", "300")
+	t.Setenv("AUTH_LOCKOUT_DURATION", "soon")
+	t.Setenv("TASK_WORKERS", "many")
+	t.Setenv("AUTH_BCRYPT_COST", "99999999999999999999")
+	t.Setenv("DEMO_MODE", "1")
+	t.Setenv("TASKS_ENABLED", "yes")
+
+	cfg := NewConfig()
+
+	assert.Equal(t, 90*time.Minute, cfg.SessionLifetime)
+	assert.Equal(t, 300*time.Nanosecond, cfg.TokenExpiry, "a bare number is not 0")
+	assert.Zero(t, cfg.LockoutDuration)
+	assert.Zero(t, cfg.Workers)
+	assert.Zero(t, cfg.BcryptCost)
+	assert.True(t, cfg.Demo.Enabled)
+	assert.False(t, cfg.Tasks.Enabled, "only Go's true/false spellings count")
 }
