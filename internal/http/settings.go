@@ -13,6 +13,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/mrlokans/assistant/internal/audit"
+	"github.com/mrlokans/assistant/internal/auth"
 	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/moonreader"
@@ -117,7 +118,7 @@ func (c *SettingsController) InitDropboxAuth(ctx *gin.Context) {
 
 	// Build redirect URI from current request, respecting reverse proxy headers
 	scheme := "http"
-	if isHTTPS(ctx) {
+	if auth.IsHTTPS(ctx) {
 		scheme = "https"
 	}
 	host := getEffectiveHost(ctx)
@@ -394,14 +395,9 @@ func setDropboxFlowCookie(ctx *gin.Context, value string, maxAge int) {
 		Path:     dropboxCallback,
 		MaxAge:   maxAge,
 		HttpOnly: true,
-		Secure:   isHTTPS(ctx),
+		Secure:   auth.IsHTTPS(ctx),
 		SameSite: http.SameSiteLaxMode, // must survive the cross-site redirect back from Dropbox
 	})
-}
-
-// isHTTPS reports whether the client reached us over HTTPS, directly or via a TLS-terminating proxy.
-func isHTTPS(ctx *gin.Context) bool {
-	return ctx.Request.TLS != nil || ctx.GetHeader("X-Forwarded-Proto") == "https"
 }
 
 // readDropboxFlow decodes the pending-flow cookie set by InitDropboxAuth.

@@ -45,9 +45,9 @@ func SecurityHeadersMiddleware() gin.HandlerFunc {
 		// 'self' alone can fail behind proxies (cloudflared, traefik) due to origin mismatches
 		// When browsers see multiple CSP headers, they intersect them (most restrictive wins)
 		host := getEffectiveHost(c)
-		scheme := "https"
-		if c.Request.TLS == nil && c.GetHeader("X-Forwarded-Proto") != "https" {
-			scheme = "http"
+		scheme := "http"
+		if IsHTTPS(c) {
+			scheme = "https"
 		}
 
 		// Always include explicit origin to avoid 'self' evaluation issues
@@ -84,6 +84,11 @@ func SecurityHeadersMiddleware() gin.HandlerFunc {
 
 		c.Next()
 	}
+}
+
+// IsHTTPS reports whether the client reached us over HTTPS, directly or via a TLS-terminating proxy.
+func IsHTTPS(c *gin.Context) bool {
+	return c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https"
 }
 
 // getEffectiveHost returns the host that the client sees, considering reverse proxy headers.
@@ -125,7 +130,7 @@ func extractOrigin(rawURL string) string {
 func StrictTransportSecurityMiddleware(maxAge int) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// Only set HSTS if the request came over HTTPS
-		if c.Request.TLS != nil || c.GetHeader("X-Forwarded-Proto") == "https" {
+		if IsHTTPS(c) {
 			// max-age in seconds (31536000 = 1 year)
 			// includeSubDomains protects all subdomains
 			c.Header("Strict-Transport-Security",

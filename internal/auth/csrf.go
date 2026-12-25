@@ -19,8 +19,7 @@ const CSRFTokenHeader = "X-CSRF-Token" //nolint:gosec // G101: not a credential,
 // - API routes with valid Bearer token authentication
 // - Safe HTTP methods (GET, HEAD, OPTIONS, TRACE)
 //
-// The authService parameter is used to validate bearer tokens before skipping CSRF.
-// If nil, bearer tokens are not validated (less secure, for backward compatibility).
+// authService validates bearer tokens before CSRF is skipped.
 //
 // version tags the stylesheet URLs on the fallback error page (see AssetURL).
 func CSRFMiddleware(secret []byte, secure bool, authService *Service, version string) gin.HandlerFunc {
@@ -38,6 +37,12 @@ func CSRFMiddleware(secret []byte, secure bool, authService *Service, version st
 		if isAPIWithValidBearer(c, authService) {
 			c.Next()
 			return
+		}
+
+		// gorilla/csrf assumes HTTPS and rejects http:// origins unless told otherwise. An https:// Origin
+		// means a TLS proxy that doesn't send X-Forwarded-Proto, so those keep the HTTPS checks.
+		if !IsHTTPS(c) && !strings.HasPrefix(c.GetHeader("Origin"), "https://") {
+			c.Request = csrf.PlaintextHTTPRequest(c.Request)
 		}
 
 		// Apply CSRF protection
@@ -108,16 +113,10 @@ func writeCSRFError(w http.ResponseWriter, r *http.Request, version string) {
 }
 
 // isAPIWithValidBearer checks if this is an API request with a valid Bearer token.
-// If authService is nil, it only checks for header presence (less secure).
 func isAPIWithValidBearer(c *gin.Context, authService *Service) bool {
 	authHeader := c.GetHeader("Authorization")
 	if !strings.HasPrefix(strings.ToLower(authHeader), "bearer ") {
 		return false
-	}
-
-	// If no auth service provided, fall back to header-only check (backward compat)
-	if authService == nil {
-		return true
 	}
 
 	// Extract and validate the token

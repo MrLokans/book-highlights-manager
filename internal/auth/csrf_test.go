@@ -4,32 +4,50 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mrlokans/assistant/internal/config"
 )
 
 func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-func TestCSRFMiddleware_SkipsBearerAuth(t *testing.T) {
-	secret := []byte("test-secret-key-32-bytes-long!!")
+// bearerService returns a service and a valid API token for it.
+func bearerService(t *testing.T) (*Service, string) {
+	t.Helper()
+	svc := NewService(setupTestDB(t), config.Auth{BcryptCost: 4, TokenExpiry: time.Hour})
+	user, err := svc.CreateUser("tester", "tester@example.com", "Str0ng-Passw0rd!")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := svc.GenerateToken(user.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return svc, token
+}
 
+func TestCSRFMiddleware_BearerAuth(t *testing.T) {
+	svc, token := bearerService(t)
 	router := gin.New()
-	// Pass nil for authService - skips token validation (legacy behavior)
-	router.Use(CSRFMiddleware(secret, false, nil, "test"))
-	router.POST("/api/test", func(c *gin.Context) {
-		c.Status(http.StatusOK)
-	})
+	router.Use(CSRFMiddleware([]byte("test-secret-key-32-bytes-long!!"), false, svc, "test"))
+	router.POST("/api/test", func(c *gin.Context) { c.Status(http.StatusOK) })
 
-	// Request with Bearer token should skip CSRF check (without validation when authService is nil)
-	req := httptest.NewRequest(http.MethodPost, "/api/test", nil)
-	req.Header.Set("Authorization", "Bearer sometoken")
-	rr := httptest.NewRecorder()
-	router.ServeHTTP(rr, req)
-
-	if rr.Code != http.StatusOK {
-		t.Errorf("Expected 200 for Bearer auth request, got %d", rr.Code)
+	for header, want := range map[string]int{
+		"Bearer " + token:  http.StatusOK,
+		"bEaReR " + token:  http.StatusOK,
+		"Bearer wrong":     http.StatusForbidden,
+		"Basic dXNlcjpwdw": http.StatusForbidden,
+	} {
+		req := httptest.NewRequest(http.MethodPost, "/api/test", nil)
+		req.Header.Set("Authorization", header)
+		rr := httptest.NewRecorder()
+		router.ServeHTTP(rr, req)
+		if rr.Code != want {
+			t.Errorf("Authorization %.7s...: got %d, want %d", header, rr.Code, want)
+		}
 	}
 }
 
@@ -91,6 +109,47 @@ func TestCSRFMiddleware_SetsTokenInContext(t *testing.T) {
 	}
 }
 
+// Browsers send Origin on every form post; gorilla/csrf assumes HTTPS unless told otherwise.
+func TestCSRFMiddleware_ChecksOriginAgainstRequestScheme(t *testing.T) {
+	router := gin.New()
+	router.Use(CSRFMiddleware([]byte("test-secret-key-32-bytes-long!!"), false, nil, "test"))
+	router.GET("/form", func(c *gin.Context) { c.String(http.StatusOK, GetCSRFToken(c)) })
+	router.POST("/form", func(c *gin.Context) { c.Status(http.StatusOK) })
+
+	page := httptest.NewRecorder()
+	router.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/form", nil))
+
+	tests := []struct {
+		name, origin, forwardedProto string
+		want                         int
+	}{
+		{"plain http", "http://example.com", "", http.StatusOK},
+		{"https proxy", "https://example.com", "https", http.StatusOK},
+		{"https proxy without X-Forwarded-Proto", "https://example.com", "", http.StatusOK},
+		{"http origin on an https site", "http://example.com", "https", http.StatusForbidden},
+		{"other host over http", "http://evil.test", "", http.StatusForbidden},
+		{"other host over https", "https://evil.test", "", http.StatusForbidden},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodPost, "/form", nil)
+			req.Header.Set("Origin", tt.origin)
+			req.Header.Set("X-CSRF-Token", page.Body.String())
+			if tt.forwardedProto != "" {
+				req.Header.Set("X-Forwarded-Proto", tt.forwardedProto)
+			}
+			for _, cookie := range page.Result().Cookies() {
+				req.AddCookie(cookie)
+			}
+			rr := httptest.NewRecorder()
+			router.ServeHTTP(rr, req)
+			if rr.Code != tt.want {
+				t.Errorf("got %d, want %d", rr.Code, tt.want)
+			}
+		})
+	}
+}
+
 func TestGetCSRFToken_NoToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	c, _ := gin.CreateTestContext(httptest.NewRecorder())
@@ -131,62 +190,6 @@ func TestCSRFTokenField_WithToken(t *testing.T) {
 	expected := `<input type="hidden" name="gorilla.csrf.Token" value="abc123">`
 	if field != expected {
 		t.Errorf("Expected '%s', got '%s'", expected, field)
-	}
-}
-
-func TestIsAPIWithValidBearer_WithBearer(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	c.Request.Header.Set("Authorization", "Bearer token123")
-
-	// With nil authService, should return true (no validation)
-	if !isAPIWithValidBearer(c, nil) {
-		t.Error("Expected isAPIWithValidBearer to return true")
-	}
-}
-
-func TestIsAPIWithValidBearer_WithBasic(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-	c.Request.Header.Set("Authorization", "Basic dXNlcjpwYXNz")
-
-	if isAPIWithValidBearer(c, nil) {
-		t.Error("Expected isAPIWithValidBearer to return false for Basic auth")
-	}
-}
-
-func TestIsAPIWithValidBearer_NoAuth(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-	c, _ := gin.CreateTestContext(httptest.NewRecorder())
-	c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-
-	if isAPIWithValidBearer(c, nil) {
-		t.Error("Expected isAPIWithValidBearer to return false without auth header")
-	}
-}
-
-func TestIsAPIWithValidBearer_CaseInsensitive(t *testing.T) {
-	testCases := []string{
-		"bearer token",
-		"BEARER token",
-		"Bearer token",
-		"BeArEr token",
-	}
-
-	for _, tc := range testCases {
-		t.Run(tc, func(t *testing.T) {
-			gin.SetMode(gin.TestMode)
-			c, _ := gin.CreateTestContext(httptest.NewRecorder())
-			c.Request = httptest.NewRequest(http.MethodGet, "/", nil)
-			c.Request.Header.Set("Authorization", tc)
-
-			// With nil authService, should return true (no validation)
-			if !isAPIWithValidBearer(c, nil) {
-				t.Errorf("Expected isAPIWithValidBearer to return true for '%s'", tc)
-			}
-		})
 	}
 }
 
