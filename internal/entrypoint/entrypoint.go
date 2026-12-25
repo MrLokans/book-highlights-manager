@@ -97,8 +97,7 @@ func initServices(cfg *config.Config, repos *repositories) *services {
 	svc.coverCache = initCoverCache(cfg)
 
 	openLibraryClient := metadata.NewOpenLibraryClient()
-	metadataUpdater := database.NewMetadataUpdater(repos.books)
-	svc.metadataEnricher = metadata.NewEnricher(openLibraryClient, metadataUpdater)
+	svc.metadataEnricher = metadata.NewEnricher(openLibraryClient, repos.books)
 
 	svc.metadataEnricher.SetProgressReporter(repos.sync)
 	if svc.coverCache != nil {

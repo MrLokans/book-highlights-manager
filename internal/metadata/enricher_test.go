@@ -38,26 +38,22 @@ func (m *mockBookUpdater) GetBookByID(_ uint) (*entities.Book, error) {
 	return m.book, nil
 }
 
-func (m *mockBookUpdater) UpdateBookMetadata(_ uint, fields BookUpdateFields) error {
+func (m *mockBookUpdater) UpdateBookMetadata(_ uint, fields map[string]any) error {
 	if m.updateError != nil {
 		return m.updateError
 	}
-	m.updatedFields = make(map[string]any)
-	if fields.ISBN != nil {
-		m.updatedFields["isbn"] = *fields.ISBN
-		m.book.ISBN = *fields.ISBN
+	m.updatedFields = fields
+	if v, ok := fields["isbn"].(string); ok {
+		m.book.ISBN = v
 	}
-	if fields.CoverURL != nil {
-		m.updatedFields["cover_url"] = *fields.CoverURL
-		m.book.CoverURL = *fields.CoverURL
+	if v, ok := fields["cover_url"].(string); ok {
+		m.book.CoverURL = v
 	}
-	if fields.Publisher != nil {
-		m.updatedFields["publisher"] = *fields.Publisher
-		m.book.Publisher = *fields.Publisher
+	if v, ok := fields["publisher"].(string); ok {
+		m.book.Publisher = v
 	}
-	if fields.PublicationYear != nil {
-		m.updatedFields["publication_year"] = *fields.PublicationYear
-		m.book.PublicationYear = *fields.PublicationYear
+	if v, ok := fields["publication_year"].(int); ok {
+		m.book.PublicationYear = v
 	}
 	return nil
 }
@@ -300,18 +296,17 @@ func TestBuildUpdates_OnlyEmptyFields(t *testing.T) {
 		CoverURL:        "https://cover.jpg", // Should update - book doesn't have one
 	}
 
-	enricher := NewEnricher(nil, nil)
-	updates, fieldsUpdated := enricher.buildUpdates(book, metadata)
+	updates, fieldsUpdated := buildUpdates(book, metadata)
 
-	if updates.Publisher != nil {
+	if _, ok := updates["publisher"]; ok {
 		t.Error("publisher should not be updated when book already has one")
 	}
 
-	if updates.PublicationYear != nil {
+	if _, ok := updates["publication_year"]; ok {
 		t.Error("publication year should not be updated when book already has one")
 	}
 
-	if updates.CoverURL == nil || *updates.CoverURL != "https://cover.jpg" {
+	if updates["cover_url"] != "https://cover.jpg" {
 		t.Error("cover URL should be updated")
 	}
 

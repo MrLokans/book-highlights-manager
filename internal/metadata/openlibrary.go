@@ -3,6 +3,7 @@ package metadata
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -72,31 +73,13 @@ func (c *OpenLibraryClient) SearchByISBN(ctx context.Context, isbn string) (*Boo
 		return nil, fmt.Errorf("invalid ISBN")
 	}
 
-	c.rateLimiter.wait()
-
-	url := fmt.Sprintf("%s/isbn/%s.json", c.baseURL, isbn)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "HighlightsManager/1.0 (https://github.com/mrlokans/assistant)")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("fetch ISBN data: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode == http.StatusNotFound {
+	var bookData openLibraryBook
+	err := c.getJSON(ctx, "/isbn/"+isbn+".json", &bookData)
+	if errors.Is(err, errNotFound) {
 		return nil, fmt.Errorf("ISBN not found: %s", isbn)
 	}
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status: %d", resp.StatusCode)
-	}
-
-	var bookData openLibraryBook
-	if err := json.NewDecoder(resp.Body).Decode(&bookData); err != nil {
-		return nil, fmt.Errorf("decode response: %w", err)
+	if err != nil {
+		return nil, fmt.Errorf("fetch ISBN data: %w", err)
 	}
 
 	metadata := c.convertToMetadata(&bookData, isbn)
@@ -118,34 +101,15 @@ func (c *OpenLibraryClient) SearchByTitle(ctx context.Context, title, author str
 		return nil, fmt.Errorf("title is required")
 	}
 
-	c.rateLimiter.wait()
-
 	// Build search query
 	q := url.QueryEscape(title)
 	if author != "" {
 		q = url.QueryEscape(fmt.Sprintf("%s %s", title, author))
 	}
 
-	searchURL := fmt.Sprintf("%s/search.json?q=%s&limit=5", c.baseURL, q)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, searchURL, nil)
-	if err != nil {
-		return nil, fmt.Errorf("create request: %w", err)
-	}
-	req.Header.Set("User-Agent", "HighlightsManager/1.0 (https://github.com/mrlokans/assistant)")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("search books: %w", err)
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status: %d", resp.StatusCode)
-	}
-
 	var searchResult openLibrarySearchResult
-	if err := json.NewDecoder(resp.Body).Decode(&searchResult); err != nil {
-		return nil, fmt.Errorf("decode search response: %w", err)
+	if err := c.getJSON(ctx, "/search.json?q="+q+"&limit=5", &searchResult); err != nil {
+		return nil, fmt.Errorf("search books: %w", err)
 	}
 
 	if len(searchResult.Docs) == 0 {
@@ -233,30 +197,10 @@ func (c *OpenLibraryClient) fetchEditionDetails(ctx context.Context, editionKey 
 		return nil, fmt.Errorf("empty edition key")
 	}
 
-	c.rateLimiter.wait()
-
-	url := fmt.Sprintf("%s/books/%s.json", c.baseURL, editionKey)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("User-Agent", "HighlightsManager/1.0 (https://github.com/mrlokans/assistant)")
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("status: %d", resp.StatusCode)
-	}
-
 	var edition openLibraryEdition
-	if err := json.NewDecoder(resp.Body).Decode(&edition); err != nil {
+	if err := c.getJSON(ctx, "/books/"+editionKey+".json", &edition); err != nil {
 		return nil, err
 	}
-
 	return &edition, nil
 }
 
@@ -265,33 +209,44 @@ func (c *OpenLibraryClient) fetchAuthorName(ctx context.Context, authorKey strin
 		return "", fmt.Errorf("empty author key")
 	}
 
+	var authorData struct {
+		Name string `json:"name"`
+	}
+	if err := c.getJSON(ctx, authorKey+".json", &authorData); err != nil {
+		return "", err
+	}
+	return authorData.Name, nil
+}
+
+var errNotFound = errors.New("unexpected status: 404")
+
+// getJSON waits for the rate limiter, fetches path from the API and decodes the response into out.
+func (c *OpenLibraryClient) getJSON(ctx context.Context, path string, out any) error {
 	c.rateLimiter.wait()
 
-	url := fmt.Sprintf("%s%s.json", c.baseURL, authorKey)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+path, nil)
 	if err != nil {
-		return "", err
+		return fmt.Errorf("create request: %w", err)
 	}
 	req.Header.Set("User-Agent", "HighlightsManager/1.0 (https://github.com/mrlokans/assistant)")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return "", err
+		return err
 	}
 	defer resp.Body.Close()
 
+	if resp.StatusCode == http.StatusNotFound {
+		return errNotFound
+	}
 	if resp.StatusCode != http.StatusOK {
-		return "", fmt.Errorf("status: %d", resp.StatusCode)
+		return fmt.Errorf("unexpected status: %d", resp.StatusCode)
 	}
 
-	var authorData struct {
-		Name string `json:"name"`
+	if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+		return fmt.Errorf("decode response: %w", err)
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&authorData); err != nil {
-		return "", err
-	}
-
-	return authorData.Name, nil
+	return nil
 }
 
 func (c *OpenLibraryClient) convertToMetadata(book *openLibraryBook, isbn string) *BookMetadata {

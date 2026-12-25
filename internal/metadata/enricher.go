@@ -4,6 +4,7 @@ package metadata
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/mrlokans/assistant/internal/covers"
 	syncdb "github.com/mrlokans/assistant/internal/database/sync"
@@ -20,16 +21,8 @@ type Provider interface {
 // BookUpdater defines the interface for updating books in the database.
 type BookUpdater interface {
 	GetBookByID(id uint) (*entities.Book, error)
-	UpdateBookMetadata(id uint, metadata BookUpdateFields) error
+	UpdateBookMetadata(id uint, fields map[string]any) error
 	GetBooksMissingMetadata() ([]entities.Book, error)
-}
-
-// BookUpdateFields contains the fields that can be updated via enrichment.
-type BookUpdateFields struct {
-	ISBN            *string
-	CoverURL        *string
-	Publisher       *string
-	PublicationYear *int
 }
 
 // EnrichmentResult contains the result of an enrichment operation.
@@ -67,83 +60,33 @@ func (e *Enricher) SetProgressReporter(reporter *syncdb.Repository) {
 }
 
 // EnrichBook fetches metadata for a book and updates it in the database.
-// It tries ISBN first (if available), then falls back to title+author search.
+// It tries the book's ISBN first (if it has one), then falls back to title+author search.
 func (e *Enricher) EnrichBook(ctx context.Context, bookID uint) (*EnrichmentResult, error) {
 	book, err := e.db.GetBookByID(bookID)
 	if err != nil {
 		return nil, fmt.Errorf("get book: %w", err)
 	}
-
-	var metadata *BookMetadata
-	var searchMethod string
-
-	// Try ISBN first if available
-	if book.ISBN != "" {
-		metadata, err = e.provider.SearchByISBN(ctx, book.ISBN)
-		if err == nil {
-			searchMethod = "isbn"
-		}
-	}
-
-	// Fall back to title+author search
-	if metadata == nil {
-		metadata, err = e.provider.SearchByTitle(ctx, book.Title, book.Author)
-		if err != nil {
-			return nil, fmt.Errorf("metadata search failed: %w", err)
-		}
-		searchMethod = "title"
-	}
-
-	// Apply metadata updates
-	updates, fieldsUpdated := e.buildUpdates(book, metadata)
-
-	if len(fieldsUpdated) > 0 {
-		// Invalidate cached cover if cover URL changed
-		if updates.CoverURL != nil && e.coverInvalidator != nil {
-			_ = e.coverInvalidator.InvalidateCover(bookID)
-		}
-
-		if err := e.db.UpdateBookMetadata(bookID, updates); err != nil {
-			return nil, fmt.Errorf("update book metadata: %w", err)
-		}
-
-		// Refresh book from database
-		book, err = e.db.GetBookByID(bookID)
-		if err != nil {
-			return nil, fmt.Errorf("refresh book: %w", err)
-		}
-	}
-
-	return &EnrichmentResult{
-		Book:          book,
-		FieldsUpdated: fieldsUpdated,
-		Source:        "openlibrary",
-		SearchMethod:  searchMethod,
-	}, nil
+	return e.enrich(ctx, book, book.ISBN)
 }
 
-// EnrichBookWithISBN searches by ISBN first, and if found, updates the book with ISBN and metadata.
-// If ISBN search fails, falls back to title+author search.
+// EnrichBookWithISBN is EnrichBook with a given ISBN, which is saved to the book if the lookup finds it.
 func (e *Enricher) EnrichBookWithISBN(ctx context.Context, bookID uint, isbn string) (*EnrichmentResult, error) {
 	book, err := e.db.GetBookByID(bookID)
 	if err != nil {
 		return nil, fmt.Errorf("get book: %w", err)
 	}
+	return e.enrich(ctx, book, isbn)
+}
 
+func (e *Enricher) enrich(ctx context.Context, book *entities.Book, isbn string) (*EnrichmentResult, error) {
 	var metadata *BookMetadata
-	var searchMethod string
+	var err error
+	searchMethod := "isbn"
 
-	// Try ISBN search first
-	metadata, err = e.provider.SearchByISBN(ctx, isbn)
-	if err == nil && metadata != nil {
-		searchMethod = "isbn"
-		// ISBN search succeeded - ensure the provided ISBN is included in updates
-		if metadata.ISBN == "" {
-			metadata.ISBN = isbn
-		}
+	if isbn != "" {
+		// An error here only means falling back to the title search.
+		metadata, _ = e.provider.SearchByISBN(ctx, isbn)
 	}
-
-	// Fall back to title+author search if ISBN search failed
 	if metadata == nil {
 		metadata, err = e.provider.SearchByTitle(ctx, book.Title, book.Author)
 		if err != nil {
@@ -152,29 +95,26 @@ func (e *Enricher) EnrichBookWithISBN(ctx context.Context, bookID uint, isbn str
 		searchMethod = "title"
 	}
 
-	// Apply metadata updates
-	updates, fieldsUpdated := e.buildUpdates(book, metadata)
+	updates, fieldsUpdated := buildUpdates(book, metadata)
 
-	// If we searched by ISBN and found results, always save that ISBN
+	// The ISBN that found the book replaces the stored one
 	if searchMethod == "isbn" && book.ISBN != isbn {
-		updates.ISBN = &isbn
-		if !contains(fieldsUpdated, "isbn") {
+		updates["isbn"] = isbn
+		if !slices.Contains(fieldsUpdated, "isbn") {
 			fieldsUpdated = append(fieldsUpdated, "isbn")
 		}
 	}
 
 	if len(fieldsUpdated) > 0 {
-		// Invalidate cached cover if cover URL changed
-		if updates.CoverURL != nil && e.coverInvalidator != nil {
-			_ = e.coverInvalidator.InvalidateCover(bookID)
+		if _, ok := updates["cover_url"]; ok && e.coverInvalidator != nil {
+			_ = e.coverInvalidator.InvalidateCover(book.ID)
 		}
 
-		if err := e.db.UpdateBookMetadata(bookID, updates); err != nil {
+		if err := e.db.UpdateBookMetadata(book.ID, updates); err != nil {
 			return nil, fmt.Errorf("update book metadata: %w", err)
 		}
 
-		// Refresh book from database
-		book, err = e.db.GetBookByID(bookID)
+		book, err = e.db.GetBookByID(book.ID)
 		if err != nil {
 			return nil, fmt.Errorf("refresh book: %w", err)
 		}
@@ -186,15 +126,6 @@ func (e *Enricher) EnrichBookWithISBN(ctx context.Context, bookID uint, isbn str
 		Source:        "openlibrary",
 		SearchMethod:  searchMethod,
 	}, nil
-}
-
-func contains(slice []string, item string) bool {
-	for _, s := range slice {
-		if s == item {
-			return true
-		}
-	}
-	return false
 }
 
 // BulkEnrichmentResult contains the summary of a bulk enrichment operation.
@@ -281,34 +212,27 @@ func (e *Enricher) reportComplete(success bool, msg string) {
 	}
 }
 
-// buildUpdates compares existing book data with fetched metadata and returns
-// only the fields that should be updated (empty fields or refreshed data).
-func (e *Enricher) buildUpdates(book *entities.Book, metadata *BookMetadata) (BookUpdateFields, []string) {
-	var updates BookUpdateFields
+// buildUpdates returns the columns to update, and their names in a stable order:
+// fields the book lacks, plus the cover when it differs.
+func buildUpdates(book *entities.Book, metadata *BookMetadata) (map[string]any, []string) {
+	updates := map[string]any{}
 	var fieldsUpdated []string
+	set := func(field string, value any) {
+		updates[field] = value
+		fieldsUpdated = append(fieldsUpdated, field)
+	}
 
-	// Update ISBN if we found one and book doesn't have one
 	if book.ISBN == "" && metadata.ISBN != "" {
-		updates.ISBN = &metadata.ISBN
-		fieldsUpdated = append(fieldsUpdated, "isbn")
+		set("isbn", metadata.ISBN)
 	}
-
-	// Update cover URL if empty or if we have a better one
-	if metadata.CoverURL != "" && (book.CoverURL == "" || book.CoverURL != metadata.CoverURL) {
-		updates.CoverURL = &metadata.CoverURL
-		fieldsUpdated = append(fieldsUpdated, "cover_url")
+	if metadata.CoverURL != "" && book.CoverURL != metadata.CoverURL {
+		set("cover_url", metadata.CoverURL)
 	}
-
-	// Update publisher if empty
 	if book.Publisher == "" && metadata.Publisher != "" {
-		updates.Publisher = &metadata.Publisher
-		fieldsUpdated = append(fieldsUpdated, "publisher")
+		set("publisher", metadata.Publisher)
 	}
-
-	// Update publication year if not set
 	if book.PublicationYear == 0 && metadata.PublicationYear > 0 {
-		updates.PublicationYear = &metadata.PublicationYear
-		fieldsUpdated = append(fieldsUpdated, "publication_year")
+		set("publication_year", metadata.PublicationYear)
 	}
 
 	return updates, fieldsUpdated
