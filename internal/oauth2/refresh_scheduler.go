@@ -135,6 +135,10 @@ func (s *RefreshScheduler) refreshProviderTokens(ctx context.Context, provider P
 			continue
 		}
 
+		if decrypted == nil {
+			continue // disconnected since the listing
+		}
+
 		if decrypted.RefreshToken == "" {
 			slog.Warn("No refresh token available", "provider", provider.Name(), "account", token.AccountID)
 			s.logAudit(fmt.Sprintf("No refresh token for %s/%s", provider.Name(), token.AccountID),
