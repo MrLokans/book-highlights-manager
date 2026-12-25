@@ -61,3 +61,16 @@ e2e/fixtures/seed.db
 
 # Database backups made before migrations
 *.bak
+
+# Generated or personal files kept in the working folder
+/generate_demo
+/parse-markdown
+/coverage.html
+/test-output.json
+/covers/
+/demo/covers/
+/audit/
+/test-export/
+/readwise-data.csv
+/e2e/fixtures/generate-seed/e2e/
+/.codegraph/
