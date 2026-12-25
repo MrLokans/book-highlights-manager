@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/mrlokans/assistant/internal/database"
@@ -63,37 +62,18 @@ func TestReadwiseSyncController_GetSettings_HTMX(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "TEMPLATE:readwise-sync-settings")
 }
 
-func TestReadwiseSyncController_UpdateSettings(t *testing.T) {
+func TestReadwiseSettings_SaveAndReset(t *testing.T) {
+	t.Setenv("READWISE_TOKEN", "")
 	controller, cleanup := setupReadwiseTest(t)
 	defer cleanup()
 
-	router := newTestRouter(t)
-	router.POST("/settings/readwise/save", controller.UpdateSettings)
+	require.Equal(t, http.StatusOK, post(t, controller.UpdateSettings, formType, url.Values{"token": {"test-token"}, "schedule": {"5 4 * * *"}}.Encode()).Code)
+	saved := controller.settingsStore.GetReadwiseSyncConfig()
+	assert.Equal(t, "test-token", saved.Token)
+	assert.Equal(t, "5 4 * * *", saved.Schedule)
 
-	form := url.Values{
-		"enabled":  {"true"},
-		"token":    {"test-token-12345678"},
-		"schedule": {"0 */6 * * *"},
-	}
+	assert.Equal(t, http.StatusBadRequest, post(t, controller.UpdateSettings, formType, "schedule=not-a-cron").Code)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/readwise/save", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestReadwiseSyncController_ResetSettings(t *testing.T) {
-	controller, cleanup := setupReadwiseTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.POST("/settings/readwise/reset", controller.ResetSettings)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/readwise/reset", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, http.StatusOK, post(t, controller.ResetSettings, formType, "").Code)
+	assert.Empty(t, controller.settingsStore.GetReadwiseSyncConfig().Token)
 }

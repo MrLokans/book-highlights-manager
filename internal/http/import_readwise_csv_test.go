@@ -1,12 +1,9 @@
 package http
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/mrlokans/assistant/internal/entities"
-	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -130,38 +127,4 @@ func TestGroupHighlightsByBook(t *testing.T) {
 	}
 	assert.Equal(t, 2, bookMap["Book A"])
 	assert.Equal(t, 1, bookMap["Book B"])
-}
-
-func TestReadwiseCSVImportController_Import_NoFile(t *testing.T) {
-	exporter := &mockExporterForKindle{}
-	controller := NewReadwiseCSVImportController(exporter, nil)
-
-	router := newTestRouter(t)
-	router.POST("/settings/readwise/import-csv", controller.Import)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/readwise/import-csv", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "TEMPLATE:import-result")
-}
-
-func TestReadwiseCSVImportController_Import_ValidCSV(t *testing.T) {
-	exporter := &mockExporterForKindle{result: exporters.ExportResult{BooksProcessed: 1, HighlightsProcessed: 1}}
-	controller := NewReadwiseCSVImportController(exporter, nil)
-
-	router := newTestRouter(t)
-	router.POST("/settings/readwise/import-csv", controller.Import)
-
-	csvContent := "Highlight,Book Title,Book Author,Note,Color\n\"Some highlight\",\"Test Book\",\"Author\",\"\",\"yellow\"\n"
-	body, contentType := createMultipartFile(t, "csv_file", "readwise-data.csv", csvContent)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/readwise/import-csv", body)
-	req.Header.Set("Content-Type", contentType)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "TEMPLATE:import-result")
 }

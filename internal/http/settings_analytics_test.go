@@ -5,7 +5,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
-	"strings"
 	"testing"
 
 	"github.com/mrlokans/assistant/internal/analytics"
@@ -64,38 +63,18 @@ func TestAnalyticsSettingsController_GetSettings_HTMX(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "TEMPLATE:analytics-settings")
 }
 
-func TestAnalyticsSettingsController_SaveSettings(t *testing.T) {
+func TestAnalyticsSettings_SaveAndClear(t *testing.T) {
 	controller, cleanup := setupAnalyticsTest(t)
 	defer cleanup()
+	form := url.Values{"domain": {"example.com"}, "script_url": {"https://stats.example.com/js/script.js"}}.Encode()
 
-	router := newTestRouter(t)
-	router.POST("/settings/analytics/save", controller.SaveAnalyticsSettings)
+	require.Equal(t, http.StatusOK, post(t, controller.SaveAnalyticsSettings, formType, form).Code)
+	saved := controller.store.GetSettingsInfo()
+	assert.Equal(t, "example.com", saved.Domain)
+	assert.Equal(t, "https://stats.example.com/js/script.js", saved.ScriptURL)
 
-	form := url.Values{
-		"domain":     {"example.com"},
-		"script_url": {"https://plausible.io/js/script.js"},
-	}
+	assert.Equal(t, http.StatusBadRequest, post(t, controller.SaveAnalyticsSettings, formType, "extensions=no-such-extension").Code)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/analytics/save", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestAnalyticsSettingsController_ClearSettings(t *testing.T) {
-	controller, cleanup := setupAnalyticsTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.POST("/settings/analytics/clear", controller.ClearAnalyticsSettings)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/analytics/clear", nil)
-	req.Header.Set("Accept", "application/json")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
+	require.Equal(t, http.StatusOK, post(t, controller.ClearAnalyticsSettings, formType, "").Code)
+	assert.Empty(t, controller.store.GetSettingsInfo().Domain)
 }

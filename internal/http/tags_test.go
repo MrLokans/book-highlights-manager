@@ -3,7 +3,6 @@ package http
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -174,50 +173,9 @@ func TestTagsController_DeleteTag(t *testing.T) {
 		tags, _ := deps.tagsRepo.GetAllTags()
 		assert.Empty(t, tags)
 	})
-
-	t.Run("returns error for invalid tag ID", func(t *testing.T) {
-		deps, cleanup := setupTagsTestDB(t)
-		defer cleanup()
-
-		controller := NewTagsController(deps.tagsRepo, nil)
-		router := gin.New()
-		router.DELETE("/api/tags/:id", controller.DeleteTag)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("DELETE", "/api/tags/invalid", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
 }
 
 func TestTagsController_AddTagToBook(t *testing.T) {
-	t.Run("adds tag to book by tag name via JSON", func(t *testing.T) {
-		deps, cleanup := setupTagsTestDB(t)
-		defer cleanup()
-
-		book := &entities.Book{Title: "Test Book", Author: "Author"}
-		require.NoError(t, deps.booksRepo.SaveBook(book))
-
-		controller := NewTagsController(deps.tagsRepo, nil)
-		router := gin.New()
-		router.POST("/api/books/:id/tags", controller.AddTagToBook)
-
-		body := bytes.NewBufferString(`{"tag_name": "fiction"}`)
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/api/books/1/tags", body)
-		req.Header.Set("Content-Type", "application/json")
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		// Verify tag was added
-		updatedBook, err := deps.booksRepo.GetBookByID(1)
-		require.NoError(t, err)
-		assert.Len(t, updatedBook.Tags, 1)
-		assert.Equal(t, "fiction", updatedBook.Tags[0].Name)
-	})
-
 	t.Run("adds tag to book by tag name via form data (HTMX)", func(t *testing.T) {
 		deps, cleanup := setupTagsTestDB(t)
 		defer cleanup()
@@ -268,93 +226,6 @@ func TestTagsController_AddTagToBook(t *testing.T) {
 	})
 }
 
-func TestTagsController_RemoveTagFromBook(t *testing.T) {
-	t.Run("removes tag from book", func(t *testing.T) {
-		deps, cleanup := setupTagsTestDB(t)
-		defer cleanup()
-
-		book := &entities.Book{Title: "Test Book", Author: "Author"}
-		require.NoError(t, deps.booksRepo.SaveBook(book))
-
-		tag, err := deps.tagsRepo.CreateTag("remove-me")
-		require.NoError(t, err)
-		require.NoError(t, deps.tagsRepo.AddTagToBook(1, tag.ID))
-
-		controller := NewTagsController(deps.tagsRepo, nil)
-		router := gin.New()
-		router.DELETE("/api/books/:id/tags/:tagId", controller.RemoveTagFromBook)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("DELETE", "/api/books/1/tags/1", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		// Verify tag was removed
-		updatedBook, err := deps.booksRepo.GetBookByID(1)
-		require.NoError(t, err)
-		assert.Empty(t, updatedBook.Tags)
-	})
-}
-
-func TestTagsController_AddTagToHighlight(t *testing.T) {
-	t.Run("adds tag to highlight", func(t *testing.T) {
-		deps, cleanup := setupTagsTestDB(t)
-		defer cleanup()
-
-		book := &entities.Book{
-			Title:      "Test Book",
-			Author:     "Author",
-			Highlights: []entities.Highlight{{Text: "Test highlight"}},
-		}
-		require.NoError(t, deps.booksRepo.SaveBook(book))
-
-		controller := NewTagsController(deps.tagsRepo, nil)
-		router := gin.New()
-		router.POST("/api/highlights/:id/tags", controller.AddTagToHighlight)
-
-		body := bytes.NewBufferString(`{"tag_name": "important"}`)
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/api/highlights/1/tags", body)
-		req.Header.Set("Content-Type", "application/json")
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		// Verify tag was added
-		highlight, err := deps.booksRepo.GetHighlightByID(1)
-		require.NoError(t, err)
-		assert.Len(t, highlight.Tags, 1)
-		assert.Equal(t, "important", highlight.Tags[0].Name)
-	})
-}
-
-func TestTagsController_RemoveTagFromHighlight(t *testing.T) {
-	deps, cleanup := setupTagsTestDB(t)
-	defer cleanup()
-
-	book := &entities.Book{
-		Title:      "Test Book",
-		Author:     "Author",
-		Highlights: []entities.Highlight{{Text: "test highlight"}},
-	}
-	require.NoError(t, deps.booksRepo.SaveBook(book))
-
-	tag, err := deps.tagsRepo.CreateTag("remove-me")
-	require.NoError(t, err)
-	require.NoError(t, deps.tagsRepo.AddTagToHighlight(book.Highlights[0].ID, tag.ID))
-
-	controller := NewTagsController(deps.tagsRepo, nil)
-	router := newTestRouter(t)
-	router.DELETE("/api/highlights/:id/tags/:tagId", controller.RemoveTagFromHighlight)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("DELETE", fmt.Sprintf("/api/highlights/%d/tags/%d", book.Highlights[0].ID, tag.ID), nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 func TestTagsController_TagSuggest(t *testing.T) {
 	deps, cleanup := setupTagsTestDB(t)
 	defer cleanup()
@@ -368,19 +239,9 @@ func TestTagsController_TagSuggest(t *testing.T) {
 	router := newTestRouter(t)
 	router.GET("/api/tags/suggest", controller.TagSuggest)
 
-	t.Run("returns suggestions for query", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("GET", "/api/tags/suggest?q=fi", nil)
-		router.ServeHTTP(w, req)
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-
-	t.Run("returns empty for short query", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("GET", "/api/tags/suggest?q=f", nil)
-		router.ServeHTTP(w, req)
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
+	assert.Contains(t, serve(router, "GET", "/api/tags/suggest?q=fic", "").Body.String(), `"name":"fiction"`)
+	assert.NotContains(t, serve(router, "GET", "/api/tags/suggest?q=fic", "").Body.String(), "finance")
+	assert.Equal(t, "[]", serve(router, "GET", "/api/tags/suggest?q=f", "").Body.String(), "one letter is too short")
 }
 
 func TestTagsController_CleanupOrphanTags_NoTaskQueue(t *testing.T) {

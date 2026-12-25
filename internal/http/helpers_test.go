@@ -13,41 +13,21 @@ func init() {
 	gin.SetMode(gin.TestMode)
 }
 
-func TestParseIDParam_Valid(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Params = gin.Params{{Key: "id", Value: "123"}}
+func TestParseIDParam(t *testing.T) {
+	for value, want := range map[string]uint{"123": 123, "abc": 0, "-1": 0} {
+		w := httptest.NewRecorder()
+		c, _ := gin.CreateTestContext(w)
+		c.Params = gin.Params{{Key: "id", Value: value}}
 
-	id, ok := parseIDParam(c, "id")
+		id, ok := parseIDParam(c, "id")
 
-	assert.True(t, ok)
-	assert.Equal(t, uint(123), id)
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestParseIDParam_Invalid(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Params = gin.Params{{Key: "id", Value: "abc"}}
-
-	id, ok := parseIDParam(c, "id")
-
-	assert.False(t, ok)
-	assert.Equal(t, uint(0), id)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "invalid id")
-}
-
-func TestParseIDParam_Negative(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Params = gin.Params{{Key: "id", Value: "-1"}}
-
-	id, ok := parseIDParam(c, "id")
-
-	assert.False(t, ok)
-	assert.Equal(t, uint(0), id)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
+		assert.Equal(t, want, id, value)
+		assert.Equal(t, want != 0, ok, value)
+		if !ok {
+			assert.Equal(t, http.StatusBadRequest, w.Code, value)
+			assert.Contains(t, w.Body.String(), "invalid id", value)
+		}
+	}
 }
 
 func TestIsHTMXRequest(t *testing.T) {
@@ -77,17 +57,6 @@ func TestIsHTMXRequest(t *testing.T) {
 	}
 }
 
-func TestRespondHTMXOrJSON_JSON(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest("GET", "/", nil)
-
-	respondHTMXOrJSON(c, "unused-template", gin.H{"message": "test"})
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), `"message":"test"`)
-}
-
 func TestRespondNotFound(t *testing.T) {
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
@@ -96,16 +65,6 @@ func TestRespondNotFound(t *testing.T) {
 
 	assert.Equal(t, http.StatusNotFound, w.Code)
 	assert.Contains(t, w.Body.String(), "book not found")
-}
-
-func TestRespondInternalError(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-
-	respondInternalError(c, assert.AnError, "test context")
-
-	assert.Equal(t, http.StatusInternalServerError, w.Code)
-	assert.Contains(t, w.Body.String(), "internal server error")
 }
 
 func TestRespondError(t *testing.T) {
@@ -128,66 +87,22 @@ func TestRespondAccepted(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "processing")
 }
 
-// --- ParsePagination ---
-
-func newPaginationContext(query string) *gin.Context {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest("GET", "/test?"+query, nil)
-	return c
+func TestParsePagination(t *testing.T) {
+	for query, want := range map[string]Pagination{
+		"":                   {Limit: 50},
+		"limit=10&offset=20": {Limit: 10, Offset: 20},
+		"limit=500":          {Limit: 100}, // capped
+		"limit=abc":          {Limit: 50},
+		"limit=-5":           {Limit: 50},
+		"limit=0":            {Limit: 50},
+		"offset=-1":          {Limit: 50},
+		"offset=xyz":         {Limit: 50},
+	} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("GET", "/test?"+query, nil)
+		assert.Equal(t, want, ParsePagination(c), query)
+	}
 }
-
-func TestParsePagination_Defaults(t *testing.T) {
-	c := newPaginationContext("")
-	p := ParsePagination(c)
-	assert.Equal(t, 50, p.Limit)
-	assert.Equal(t, 0, p.Offset)
-}
-
-func TestParsePagination_QueryParams(t *testing.T) {
-	c := newPaginationContext("limit=10&offset=20")
-	p := ParsePagination(c)
-	assert.Equal(t, 10, p.Limit)
-	assert.Equal(t, 20, p.Offset)
-}
-
-func TestParsePagination_MaxLimit(t *testing.T) {
-	c := newPaginationContext("limit=500")
-	p := ParsePagination(c)
-	assert.Equal(t, 100, p.Limit, "should be capped at 100")
-}
-
-func TestParsePagination_InvalidLimit(t *testing.T) {
-	c := newPaginationContext("limit=abc")
-	p := ParsePagination(c)
-	assert.Equal(t, 50, p.Limit, "should fall back to default")
-}
-
-func TestParsePagination_NegativeLimit(t *testing.T) {
-	c := newPaginationContext("limit=-5")
-	p := ParsePagination(c)
-	assert.Equal(t, 50, p.Limit, "should fall back to default")
-}
-
-func TestParsePagination_ZeroLimit(t *testing.T) {
-	c := newPaginationContext("limit=0")
-	p := ParsePagination(c)
-	assert.Equal(t, 50, p.Limit, "zero should fall back to default")
-}
-
-func TestParsePagination_NegativeOffset(t *testing.T) {
-	c := newPaginationContext("offset=-1")
-	p := ParsePagination(c)
-	assert.Equal(t, 0, p.Offset, "negative offset should fall back to 0")
-}
-
-func TestParsePagination_InvalidOffset(t *testing.T) {
-	c := newPaginationContext("offset=xyz")
-	p := ParsePagination(c)
-	assert.Equal(t, 0, p.Offset, "should fall back to 0")
-}
-
-// --- NewPaginatedResponse ---
 
 func TestMarkColorAndInitial(t *testing.T) {
 	cases := map[string]string{

@@ -84,4 +84,7 @@ func TestObsidianForm_ValidatesTypedFolder(t *testing.T) {
 
 	w := post(t, controller.ValidateDirectory, formType, url.Values{"export_dir": {t.TempDir()}}.Encode())
 	assert.Contains(t, w.Body.String(), `"valid":true`)
+
+	w = post(t, controller.ValidateDirectory, formType, url.Values{"export_dir": {t.TempDir() + "/missing"}}.Encode())
+	assert.Contains(t, w.Body.String(), "directory does not exist")
 }

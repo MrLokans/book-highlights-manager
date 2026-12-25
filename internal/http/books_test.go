@@ -224,14 +224,3 @@ func TestBooksController_GetBookStats(t *testing.T) {
 		assert.Equal(t, float64(3), response["total_highlights"])
 	})
 }
-
-func TestNewBooksController(t *testing.T) {
-	t.Run("creates controller with reader", func(t *testing.T) {
-		repo, cleanup := setupBooksTestDB(t)
-		defer cleanup()
-
-		controller := NewBooksController(repo)
-
-		assert.NotNil(t, controller)
-	})
-}

@@ -289,78 +289,27 @@ func TestUIController_DownloadAllMarkdown(t *testing.T) {
 	})
 }
 
-func TestUIController_SearchBooks(t *testing.T) {
-	t.Run("returns all books when query is empty", func(t *testing.T) {
-		repo, cleanup := setupUITestDB(t)
-		defer cleanup()
+func TestBookPages_ShowBooks(t *testing.T) {
+	cfg, db := testConfig(t)
+	router := NewRouter(cfg)
+	require.NoError(t, db.DB.Create(&[]entities.Book{
+		{Title: "Python Programming", Author: "Author", Highlights: []entities.Highlight{{Text: "Some text"}}, Tags: []entities.Tag{{Name: "snake"}}},
+		{Title: "Go Programming", Author: "Author"},
+	}).Error)
 
-		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Book 1", Author: "Author"}))
-		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Book 2", Author: "Author"}))
+	for path, both := range map[string]bool{
+		"/":                         true,
+		"/ui/books/search?q=":       true,
+		"/ui/books/search?q=Python": false,
+		"/ui/books/search?tag=1":    false,
+	} {
+		w := serve(router, "GET", path, "")
+		assert.Equal(t, http.StatusOK, w.Code, path)
+		assert.Contains(t, w.Body.String(), "Python Programming", path)
+		assert.Equal(t, both, strings.Contains(w.Body.String(), "Go Programming"), path)
+	}
 
-		controller := NewUIController(repo, repo, nil, nil)
-
-		router := newTestRouter(t)
-		router.GET("/ui/books/search", controller.SearchBooks)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("GET", "/ui/books/search?q=", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-
-	t.Run("filters books by query", func(t *testing.T) {
-		repo, cleanup := setupUITestDB(t)
-		defer cleanup()
-
-		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Python Programming", Author: "Author"}))
-		require.NoError(t, repo.SaveBook(&entities.Book{Title: "Go Programming", Author: "Author"}))
-
-		controller := NewUIController(repo, repo, nil, nil)
-
-		router := newTestRouter(t)
-		router.GET("/ui/books/search", controller.SearchBooks)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("GET", "/ui/books/search?q=Python", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-}
-
-func TestNewUIController(t *testing.T) {
-	t.Run("creates controller with exporter", func(t *testing.T) {
-		repo, cleanup := setupUITestDB(t)
-		defer cleanup()
-
-		controller := NewUIController(repo, repo, nil, nil)
-
-		assert.NotNil(t, controller)
-	})
-}
-
-func TestUIController_BooksPage(t *testing.T) {
-	repo, cleanup := setupUITestDB(t)
-	defer cleanup()
-
-	require.NoError(t, repo.SaveBook(&entities.Book{
-		Title:      "Test Book",
-		Author:     "Author",
-		Highlights: []entities.Highlight{{Text: "h1"}, {Text: "h2"}},
-	}))
-
-	controller := NewUIController(repo, repo, nil, nil)
-
-	router := newTestRouter(t)
-	router.GET("/", controller.BooksPage)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "TEMPLATE:books")
+	assert.Contains(t, serve(router, "GET", "/ui/books/1", "").Body.String(), "Some text")
 }
 
 func TestUIController_BooksPage_Empty(t *testing.T) {

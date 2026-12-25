@@ -38,94 +38,17 @@ func setupFavouritesTestDB(t *testing.T) (*favouritesTestDeps, func()) {
 	return &favouritesTestDeps{booksRepo: booksRepo, favRepo: favRepo}, cleanup
 }
 
-func TestFavouritesController_AddFavourite(t *testing.T) {
-	t.Run("marks highlight as favourite", func(t *testing.T) {
-		deps, cleanup := setupFavouritesTestDB(t)
-		defer cleanup()
+func TestFavouritesPage_ListsOnlyFavourites(t *testing.T) {
+	cfg, db := testConfig(t)
+	require.NoError(t, db.DB.Create(&entities.Book{Title: "Title", Author: "Author", Highlights: []entities.Highlight{
+		{Text: "Loved text", IsFavorite: true}, {Text: "Plain text"},
+	}}).Error)
 
-		book := &entities.Book{
-			Title:      "Test Book",
-			Author:     "Author",
-			Highlights: []entities.Highlight{{Text: "Test highlight"}},
-		}
-		require.NoError(t, deps.booksRepo.SaveBook(book))
-
-		controller := NewFavouritesController(deps.favRepo)
-		router := gin.New()
-		router.POST("/api/highlights/:id/favourite", controller.AddFavourite)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/api/highlights/1/favourite", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		// Verify highlight is now a favourite
-		highlight, err := deps.booksRepo.GetHighlightByID(1)
-		require.NoError(t, err)
-		assert.True(t, highlight.IsFavorite)
-	})
-
-	t.Run("returns error for invalid ID", func(t *testing.T) {
-		deps, cleanup := setupFavouritesTestDB(t)
-		defer cleanup()
-
-		controller := NewFavouritesController(deps.favRepo)
-		router := gin.New()
-		router.POST("/api/highlights/:id/favourite", controller.AddFavourite)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/api/highlights/invalid/favourite", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusBadRequest, w.Code)
-	})
-}
-
-func TestFavouritesController_RemoveFavourite(t *testing.T) {
-	t.Run("removes highlight from favourites", func(t *testing.T) {
-		deps, cleanup := setupFavouritesTestDB(t)
-		defer cleanup()
-
-		book := &entities.Book{
-			Title:      "Test Book",
-			Author:     "Author",
-			Highlights: []entities.Highlight{{Text: "Test highlight", IsFavorite: true}},
-		}
-		require.NoError(t, deps.booksRepo.SaveBook(book))
-
-		controller := NewFavouritesController(deps.favRepo)
-		router := gin.New()
-		router.DELETE("/api/highlights/:id/favourite", controller.RemoveFavourite)
-
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("DELETE", "/api/highlights/1/favourite", nil)
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-
-		// Verify highlight is no longer a favourite
-		highlight, err := deps.booksRepo.GetHighlightByID(1)
-		require.NoError(t, err)
-		assert.False(t, highlight.IsFavorite)
-	})
-}
-
-func TestFavouritesController_FavouritesPage(t *testing.T) {
-	deps, cleanup := setupFavouritesTestDB(t)
-	defer cleanup()
-
-	controller := NewFavouritesController(deps.favRepo)
-
-	router := newTestRouter(t)
-	router.GET("/favourites", controller.FavouritesPage)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/favourites", nil)
-	router.ServeHTTP(w, req)
+	w := serve(NewRouter(cfg), "GET", "/favourites", "")
 
 	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "TEMPLATE:favourites")
+	assert.Contains(t, w.Body.String(), "Loved text")
+	assert.NotContains(t, w.Body.String(), "Plain text")
 }
 
 func TestFavouritesController_MissingHighlight(t *testing.T) {

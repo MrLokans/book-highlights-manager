@@ -2,9 +2,22 @@ package http
 
 import (
 	"html/template"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mrlokans/assistant/internal/audit"
+	"github.com/mrlokans/assistant/internal/database"
+	auditdb "github.com/mrlokans/assistant/internal/database/audit"
+	"github.com/mrlokans/assistant/internal/database/books"
+	"github.com/mrlokans/assistant/internal/database/favourites"
+	"github.com/mrlokans/assistant/internal/database/sources"
+	"github.com/mrlokans/assistant/internal/database/tags"
+	"github.com/mrlokans/assistant/internal/database/vocabulary"
+	"github.com/mrlokans/assistant/internal/exporters"
+	"github.com/stretchr/testify/require"
 )
 
 // allTemplateNames lists every template name referenced by c.HTML() or RenderPage()
@@ -25,7 +38,6 @@ var allTemplateNames = []string{
 
 	// Partial/fragment templates (HTMX responses)
 	"books-content",
-	"pagination",
 	"analytics-result",
 	"analytics-settings",
 	"import-result",
@@ -66,4 +78,36 @@ func newTestRouter(t *testing.T) *gin.Engine {
 	}
 	router.SetHTMLTemplate(tmpl)
 	return router
+}
+
+// testConfig wires a router config to a fresh database, the real exporter and the real templates.
+func testConfig(t *testing.T) (RouterConfig, *database.Database) {
+	t.Helper()
+	db, err := database.NewDatabase(t.TempDir() + "/test.db")
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	booksRepo := books.NewRepository(db.DB, sources.NewRepository(db.DB))
+	return RouterConfig{
+		BookReader:      booksRepo,
+		BookLister:      booksRepo,
+		BookExporter:    exporters.NewDatabaseMarkdownExporter(booksRepo, t.TempDir()),
+		DeleteStore:     booksRepo,
+		TagStore:        tags.NewRepository(db.DB),
+		FavouritesStore: favourites.NewRepository(db.DB),
+		VocabularyStore: vocabulary.NewRepository(db.DB),
+		AuditService:    audit.NewService(auditdb.NewRepository(db.DB)),
+		TemplatesPath:   "../../templates",
+		StaticPath:      "../../static",
+	}, db
+}
+
+// serve sends one request; headers are name, value pairs.
+func serve(router http.Handler, method, path, body string, headers ...string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	for i := 0; i < len(headers); i += 2 {
+		req.Header.Set(headers[i], headers[i+1])
+	}
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, req)
+	return w
 }

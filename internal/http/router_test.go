@@ -6,7 +6,10 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/mrlokans/assistant/internal/demo"
+	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 )
 
 func TestNewRouter_HealthAndStatic(t *testing.T) {
@@ -57,4 +60,23 @@ func TestNewRouter_ClientIP(t *testing.T) {
 
 	assert.Equal(t, "10.0.0.1", ipOf("", map[string]string{"X-Forwarded-For": "6.6.6.6"}), "spoofed XFF must be ignored")
 	assert.Equal(t, "1.2.3.4", ipOf("CF-Connecting-IP", map[string]string{"CF-Connecting-IP": "1.2.3.4", "X-Forwarded-For": "6.6.6.6"}))
+}
+
+func TestNewRouter_DemoModeBlocksWrites(t *testing.T) {
+	cfg, db := testConfig(t)
+	cfg.DemoMiddleware = demo.NewMiddleware(true)
+	router := NewRouter(cfg)
+	require.NoError(t, db.DB.Create(&entities.Book{Title: "Demo Book", Author: "Author"}).Error)
+
+	for _, r := range [][2]string{
+		{"DELETE", "/api/books/1"}, {"DELETE", "/api/books/1/permanent"}, {"POST", "/api/tags"}, {"POST", "/settings/kindle/import"},
+	} {
+		assert.Equal(t, http.StatusForbidden, serve(router, r[0], r[1], `{"name":"tag"}`).Code, r)
+	}
+
+	page := serve(router, "GET", "/", "")
+	assert.Equal(t, http.StatusOK, page.Code)
+	assert.Contains(t, page.Body.String(), "Demo Book")
+	assert.Contains(t, page.Body.String(), "demo-banner")
+	assert.Equal(t, "[]", serve(router, "GET", "/api/tags", "").Body.String())
 }

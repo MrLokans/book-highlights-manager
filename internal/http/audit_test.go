@@ -1,57 +1,28 @@
 package http
 
 import (
-	"net/http"
-	"net/http/httptest"
 	"testing"
 
-	"github.com/mrlokans/assistant/internal/audit"
-	"github.com/mrlokans/assistant/internal/database"
-	auditdb "github.com/mrlokans/assistant/internal/database/audit"
+	"github.com/mrlokans/assistant/internal/entities"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
 
-func setupAuditTest(t *testing.T) (*AuditController, func()) {
-	t.Helper()
-	dbPath := t.TempDir() + "/test_audit.db"
-	db, err := database.NewDatabase(dbPath)
-	require.NoError(t, err)
+func TestAuditLogPage_FiltersByType(t *testing.T) {
+	cfg, db := testConfig(t)
+	router := NewRouter(cfg)
+	require.NoError(t, db.DB.Create(&[]entities.AuditEvent{
+		{EventType: entities.AuditEventImport, Description: "Imported something"},
+		{EventType: entities.AuditEventDelete, Description: "Deleted something"},
+	}).Error)
 
-	repo := auditdb.NewRepository(db.DB)
-	service := audit.NewService(repo)
-	controller := NewAuditController(service)
+	all := serve(router, "GET", "/audit", "").Body.String()
+	assert.Contains(t, all, "Imported something")
+	assert.Contains(t, all, "Deleted something")
 
-	return controller, func() { db.Close() }
-}
-
-func TestAuditController_AuditLogPage(t *testing.T) {
-	controller, cleanup := setupAuditTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.GET("/audit", controller.AuditLogPage)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/audit", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-	assert.Contains(t, w.Body.String(), "TEMPLATE:audit")
-}
-
-func TestAuditController_AuditLogPage_WithTypeFilter(t *testing.T) {
-	controller, cleanup := setupAuditTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.GET("/audit", controller.AuditLogPage)
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("GET", "/audit?type=import", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
+	imports := serve(router, "GET", "/audit?type=import", "").Body.String()
+	assert.Contains(t, imports, "Imported something")
+	assert.NotContains(t, imports, "Deleted something")
 }
 
 func TestGetEventTypes(t *testing.T) {

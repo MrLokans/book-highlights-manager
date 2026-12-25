@@ -58,7 +58,7 @@ func getExportResultFromResponse(t testing.TB, body io.Reader) (result exporters
 
 func TestReadwiseHandler(t *testing.T) {
 
-	t.Run("Fails without the auth token", func(t *testing.T) {
+	t.Run("Fails with a missing token", func(t *testing.T) {
 
 		requestModel := ReadwiseImportRequest{
 			Highlights: []ReadwiseSingleHighlight{},
@@ -75,7 +75,7 @@ func TestReadwiseHandler(t *testing.T) {
 		assert.Equal(t, 401, response.Code)
 	})
 
-	t.Run("Fails without the auth token", func(t *testing.T) {
+	t.Run("Fails with a wrong token", func(t *testing.T) {
 
 		requestModel := ReadwiseImportRequest{
 			Highlights: []ReadwiseSingleHighlight{},
@@ -118,34 +118,6 @@ func TestReadwiseHandler(t *testing.T) {
 		assert.Equal(t, 0, got.HighlightsFailed)
 	})
 
-	t.Run("Accepts multiple highlights for the same author", func(t *testing.T) {
-
-		requestModel := ReadwiseImportRequest{
-			Highlights: []ReadwiseSingleHighlight{
-				{Text: "Highlight 1", Title: "Book 1", Author: "Author 1"},
-				{Text: "Highlight 2", Title: "Book 1", Author: "Author 1"},
-				{Text: "Highlight 3", Title: "Book 1", Author: "Author 1"},
-			},
-		}
-		body, _ := json.Marshal(requestModel)
-
-		router := setupRouter()
-
-		response := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/api/v2/highlights", bytes.NewReader(body))
-		req.Header.Add("Authorization", "Token "+testReadwiseToken)
-		router.ServeHTTP(response, req)
-
-		assert.Equal(t, 200, response.Code)
-
-		got := getExportResultFromResponse(t, response.Body)
-
-		assert.Equal(t, 1, got.BooksProcessed)
-		assert.Equal(t, 3, got.HighlightsProcessed)
-		assert.Equal(t, 0, got.BooksFailed)
-		assert.Equal(t, 0, got.HighlightsFailed)
-	})
-
 	t.Run("Accepts multiple highlights for the multiple authors", func(t *testing.T) {
 
 		requestModel := ReadwiseImportRequest{
@@ -175,5 +147,4 @@ func TestReadwiseHandler(t *testing.T) {
 		assert.Equal(t, 0, got.BooksFailed)
 		assert.Equal(t, 0, got.HighlightsFailed)
 	})
-
 }

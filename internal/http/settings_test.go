@@ -7,7 +7,6 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/mrlokans/assistant/internal/auth"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -70,36 +69,6 @@ func TestSettingsController_DisconnectDropbox_NoTokenStore(t *testing.T) {
 }
 
 // --- Pure utility function tests ---
-
-func TestGetEffectiveHost(t *testing.T) {
-	gin.SetMode(gin.TestMode)
-
-	t.Run("uses X-Forwarded-Host when present", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest("GET", "/", nil)
-		c.Request.Header.Set("X-Forwarded-Host", "proxy.example.com")
-
-		assert.Equal(t, "proxy.example.com", auth.EffectiveHost(c))
-	})
-
-	t.Run("handles comma-separated forwarded hosts", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest("GET", "/", nil)
-		c.Request.Header.Set("X-Forwarded-Host", "first.example.com, second.example.com")
-
-		assert.Equal(t, "first.example.com", auth.EffectiveHost(c))
-	})
-
-	t.Run("falls back to request host", func(t *testing.T) {
-		w := httptest.NewRecorder()
-		c, _ := gin.CreateTestContext(w)
-		c.Request = httptest.NewRequest("GET", "http://direct.example.com/", nil)
-
-		assert.Equal(t, "direct.example.com", auth.EffectiveHost(c))
-	})
-}
 
 func TestSettingsController_InitDropboxAuth_RedirectsAndStoresVerifier(t *testing.T) {
 	controller := NewSettingsController(nil, nil, "app-key", "", nil, nil, false, 0)

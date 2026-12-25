@@ -68,8 +68,7 @@ func convertKOReaderToReadwise(koReader KOReaderSample) ReadwiseImportRequest {
 
 func TestReadwiseIntegration(t *testing.T) {
 	// Create a temporary database
-	dbPath := "./integration_test.db"
-	defer os.Remove(dbPath)
+	dbPath := t.TempDir() + "/integration_test.db"
 
 	db, err := database.NewDatabase(dbPath)
 	require.NoError(t, err)
@@ -79,10 +78,7 @@ func TestReadwiseIntegration(t *testing.T) {
 	booksRepo := books.NewRepository(db.DB, sourcesRepo)
 
 	// Create a temporary directory for markdown export
-	tempDir := "./temp_export"
-	defer os.RemoveAll(tempDir)
-	err = os.MkdirAll(tempDir, 0750)
-	require.NoError(t, err)
+	tempDir := t.TempDir()
 
 	// Create the combined exporter
 	exporter := exporters.NewDatabaseMarkdownExporter(booksRepo, tempDir)

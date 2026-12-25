@@ -109,6 +109,17 @@ func TestTagFavouriteDeleteHandlers_Output(t *testing.T) {
 				assert.Contains(t, w.Body.String(), want)
 			}
 			if tt.wantAudit != nil {
+				// A soft delete keeps the row, a permanent one removes it.
+				table := "highlights"
+				if strings.HasPrefix(tt.path, "/api/books") {
+					table = "books"
+				}
+				var kept, live int64
+				db.DB.Table(table).Where("id = 1").Count(&kept)
+				db.DB.Table(table).Where("id = 1 AND deleted_at IS NULL").Count(&live)
+				assert.Zero(t, live)
+				assert.Equal(t, strings.HasSuffix(tt.path, "/permanent"), kept == 0)
+
 				var event entities.AuditEvent
 				require.Eventually(t, func() bool {
 					return db.DB.Limit(1).Find(&event).RowsAffected == 1

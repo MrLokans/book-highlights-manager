@@ -64,27 +64,6 @@ func TestObsidianSyncController_GetSettings_HTMX(t *testing.T) {
 	assert.Contains(t, w.Body.String(), "TEMPLATE:obsidian-sync-settings")
 }
 
-func TestObsidianSyncController_UpdateSettings(t *testing.T) {
-	controller, cleanup := setupObsidianTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.POST("/settings/obsidian/save", controller.UpdateSettings)
-
-	form := url.Values{
-		"enabled":    {"true"},
-		"export_dir": {t.TempDir()},
-		"schedule":   {"0 * * * *"},
-	}
-
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/obsidian/save", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
 func TestObsidianSyncController_UpdateSettings_InvalidSchedule(t *testing.T) {
 	controller, cleanup := setupObsidianTest(t)
 	defer cleanup()
@@ -104,44 +83,19 @@ func TestObsidianSyncController_UpdateSettings_InvalidSchedule(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
-func TestObsidianSyncController_ResetSettings(t *testing.T) {
+func TestObsidianSettings_SaveAndReset(t *testing.T) {
+	t.Setenv("OBSIDIAN_EXPORT_DIR", "")
+	t.Setenv("OBSIDIAN_VAULT_DIR", "")
 	controller, cleanup := setupObsidianTest(t)
 	defer cleanup()
+	dir := t.TempDir()
+	form := url.Values{"enabled": {"true"}, "export_dir": {dir}, "schedule": {"5 4 * * *"}}.Encode()
 
-	router := newTestRouter(t)
-	router.POST("/settings/obsidian/reset", controller.ResetSettings)
+	require.Equal(t, http.StatusOK, post(t, controller.UpdateSettings, formType, form).Code)
+	saved := controller.settingsStore.GetObsidianSyncConfig()
+	assert.Equal(t, dir, saved.ExportDir)
+	assert.Equal(t, "5 4 * * *", saved.Schedule)
 
-	w := httptest.NewRecorder()
-	req, _ := http.NewRequest("POST", "/settings/obsidian/reset", nil)
-	router.ServeHTTP(w, req)
-
-	assert.Equal(t, http.StatusOK, w.Code)
-}
-
-func TestObsidianSyncController_ValidateDirectory(t *testing.T) {
-	controller, cleanup := setupObsidianTest(t)
-	defer cleanup()
-
-	router := newTestRouter(t)
-	router.POST("/settings/obsidian/validate-directory", controller.ValidateDirectory)
-
-	t.Run("valid directory", func(t *testing.T) {
-		form := url.Values{"export_dir": {t.TempDir()}}
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/settings/obsidian/validate-directory", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code)
-	})
-
-	t.Run("nonexistent directory", func(t *testing.T) {
-		form := url.Values{"export_dir": {"/nonexistent/path/abc123"}}
-		w := httptest.NewRecorder()
-		req, _ := http.NewRequest("POST", "/settings/obsidian/validate-directory", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		router.ServeHTTP(w, req)
-
-		assert.Equal(t, http.StatusOK, w.Code) // Returns 200 with error in response body
-	})
+	require.Equal(t, http.StatusOK, post(t, controller.ResetSettings, formType, "").Code)
+	assert.Empty(t, controller.settingsStore.GetObsidianSyncConfig().ExportDir)
 }
