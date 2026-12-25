@@ -1,9 +1,6 @@
 package logging
 
 import (
-	"log/slog"
-	"time"
-
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 )
@@ -16,19 +13,5 @@ func RequestIDMiddleware() gin.HandlerFunc {
 		c.Request = c.Request.WithContext(ctx)
 		c.Header("X-Request-ID", id)
 		c.Next()
-	}
-}
-
-// RequestLogMiddleware logs each request with method, path, status, and duration.
-func RequestLogMiddleware() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		start := time.Now()
-		c.Next()
-		slog.InfoContext(c.Request.Context(), "request",
-			"method", c.Request.Method,
-			"path", c.Request.URL.Path,
-			"status", c.Writer.Status(),
-			"duration_ms", time.Since(start).Milliseconds(),
-		)
 	}
 }

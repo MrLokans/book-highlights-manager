@@ -2,7 +2,6 @@
 package tokenstore
 
 import (
-	"encoding/base64"
 	"errors"
 	"fmt"
 	"os"
@@ -289,13 +288,4 @@ func GetKeyFilePath(customPath string) string {
 		return DefaultKeyFileName
 	}
 	return filepath.Join(homeDir, DefaultKeyFileName)
-}
-
-// GenerateNewKey creates a new base64-encoded 32-byte encryption key.
-func GenerateNewKey() (string, error) {
-	keyBytes, err := crypto.GenerateKeyBytes()
-	if err != nil {
-		return "", err
-	}
-	return base64.StdEncoding.EncodeToString(keyBytes), nil
 }

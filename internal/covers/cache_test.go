@@ -12,13 +12,8 @@ func TestNewCache(t *testing.T) {
 	tmpDir := t.TempDir()
 	cacheDir := filepath.Join(tmpDir, "covers")
 
-	cache, err := NewCache(cacheDir)
-	if err != nil {
+	if _, err := NewCache(cacheDir); err != nil {
 		t.Fatalf("NewCache failed: %v", err)
-	}
-
-	if cache.CacheDir() != cacheDir {
-		t.Errorf("expected cache dir %s, got %s", cacheDir, cache.CacheDir())
 	}
 
 	// Verify directory was created

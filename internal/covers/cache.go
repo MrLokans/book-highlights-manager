@@ -119,8 +119,3 @@ func (c *Cache) fetchAndCache(url, cachePath string) error {
 	// Atomic rename
 	return os.Rename(tmpPath, cachePath)
 }
-
-// CacheDir returns the cache directory path.
-func (c *Cache) CacheDir() string {
-	return c.cacheDir
-}

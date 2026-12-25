@@ -14,16 +14,6 @@ import (
 	"github.com/mrlokans/assistant/internal/storage"
 )
 
-// APIError represents a Dropbox API error response with HTTP status code
-type APIError struct {
-	StatusCode int
-	Body       string
-}
-
-func (e *APIError) Error() string {
-	return fmt.Sprintf("dropbox API error (status %d): %s", e.StatusCode, e.Body)
-}
-
 const (
 	defaultAPIURL     = "https://api.dropboxapi.com/2"
 	defaultContentURL = "https://content.dropboxapi.com/2"

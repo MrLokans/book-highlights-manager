@@ -21,43 +21,6 @@ type Note struct {
 	Strikethrough  int    // strikethrough flag
 }
 
-// GetTime converts the millisecond timestamp to a time.Time
-func (n *Note) GetTime() time.Time {
-	return time.UnixMilli(n.TimeMs)
-}
-
-// GetColorHex returns the highlight color as ARGB hex string
-func (n *Note) GetColorHex() string {
-	hex, err := utils.InternalColorToHexARGB(n.HighlightColor)
-	if err != nil {
-		return "#FFFFFF00" // Default to yellow
-	}
-	return hex
-}
-
-// IsUnderlined returns true if the highlight is underlined
-func (n *Note) IsUnderlined() bool {
-	return n.Underline != 0
-}
-
-// IsStrikethrough returns true if the highlight has strikethrough
-func (n *Note) IsStrikethrough() bool {
-	return n.Strikethrough != 0
-}
-
-// GetText returns the highlight text, preferring original over note
-func (n *Note) GetText() string {
-	if n.Original != "" {
-		return n.Original
-	}
-	return n.Note
-}
-
-// GetAuthor attempts to extract author from the filename
-func (n *Note) GetAuthor() string {
-	return utils.ExtractAuthorFromFilename(n.Filename, n.BookTitle)
-}
-
 // LocalNote represents a note stored in our local database.
 // This is similar to Note but with processed fields.
 type LocalNote struct {

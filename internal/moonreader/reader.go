@@ -127,10 +127,6 @@ func (a *LocalDBAccessor) Close() error {
 // ensureSchema creates the required tables if they don't exist
 func (a *LocalDBAccessor) ensureSchema() error {
 	schemas := []string{
-		`CREATE TABLE IF NOT EXISTS backup_datetimes (
-			id TEXT PRIMARY KEY,
-			datetime DATETIME NOT NULL
-		);`,
 		`CREATE TABLE IF NOT EXISTS moonreader_notes (
 			exported_id TEXT PRIMARY KEY,
 			book_title TEXT NOT NULL,
@@ -278,27 +274,4 @@ func (a *LocalDBAccessor) GetNotesByBook() (map[string][]*LocalNote, error) {
 	}
 
 	return notesByBook, nil
-}
-
-// RecordBackupImport records the timestamp of a backup import
-func (a *LocalDBAccessor) RecordBackupImport(backupID string, importTime time.Time) error {
-	_, err := a.db.Exec(
-		`INSERT OR REPLACE INTO backup_datetimes (id, datetime) VALUES (?, ?)`,
-		backupID,
-		importTime,
-	)
-	return err
-}
-
-// GetLastBackupImport retrieves the timestamp of the last backup import
-func (a *LocalDBAccessor) GetLastBackupImport(backupID string) (time.Time, error) {
-	var timestamp time.Time
-	err := a.db.QueryRow(
-		`SELECT datetime FROM backup_datetimes WHERE id = ?`,
-		backupID,
-	).Scan(&timestamp)
-	if err == sql.ErrNoRows {
-		return time.Time{}, nil
-	}
-	return timestamp, err
 }

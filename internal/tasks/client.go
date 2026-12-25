@@ -132,16 +132,6 @@ func (c *Client) Status(ctx context.Context, taskID string) (backlite.TaskStatus
 	return c.client.Status(ctx, taskID)
 }
 
-// DB returns the underlying database connection for use with backlite UI.
-func (c *Client) DB() *sql.DB {
-	return c.db
-}
-
-// Client returns the underlying backlite client for advanced operations.
-func (c *Client) Client() *backlite.Client {
-	return c.client
-}
-
 // slogLogger implements backlite.Logger using log/slog.
 type slogLogger struct{}
 

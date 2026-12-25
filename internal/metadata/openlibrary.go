@@ -18,16 +18,12 @@ const (
 
 // BookMetadata contains enriched book information from external sources.
 type BookMetadata struct {
-	Title           string   `json:"title,omitempty"`
-	Author          string   `json:"author,omitempty"`
-	ISBN            string   `json:"isbn,omitempty"`
-	CoverURL        string   `json:"cover_url,omitempty"`
-	Publisher       string   `json:"publisher,omitempty"`
-	PublicationYear int      `json:"publication_year,omitempty"`
-	Description     string   `json:"description,omitempty"`
-	Subjects        []string `json:"subjects,omitempty"`
-	PageCount       int      `json:"page_count,omitempty"`
-	OpenLibraryKey  string   `json:"open_library_key,omitempty"`
+	Title           string `json:"title,omitempty"`
+	Author          string `json:"author,omitempty"`
+	ISBN            string `json:"isbn,omitempty"`
+	CoverURL        string `json:"cover_url,omitempty"`
+	Publisher       string `json:"publisher,omitempty"`
+	PublicationYear int    `json:"publication_year,omitempty"`
 }
 
 // OpenLibraryClient fetches book metadata from the OpenLibrary API.
@@ -300,10 +296,8 @@ func (c *OpenLibraryClient) fetchAuthorName(ctx context.Context, authorKey strin
 
 func (c *OpenLibraryClient) convertToMetadata(book *openLibraryBook, isbn string) *BookMetadata {
 	metadata := &BookMetadata{
-		Title:          book.Title,
-		ISBN:           isbn,
-		OpenLibraryKey: book.Key,
-		PageCount:      book.NumberOfPages,
+		Title: book.Title,
+		ISBN:  isbn,
 	}
 
 	// Build cover URL using ISBN
@@ -319,21 +313,6 @@ func (c *OpenLibraryClient) convertToMetadata(book *openLibraryBook, isbn string
 	// Extract publisher (first one)
 	if len(book.Publishers) > 0 {
 		metadata.Publisher = book.Publishers[0]
-	}
-
-	// Extract description
-	switch v := book.Description.(type) {
-	case string:
-		metadata.Description = v
-	case map[string]any:
-		if val, ok := v["value"].(string); ok {
-			metadata.Description = val
-		}
-	}
-
-	// Extract subjects
-	if len(book.Subjects) > 0 {
-		metadata.Subjects = book.Subjects
 	}
 
 	return metadata
@@ -357,11 +336,6 @@ func (c *OpenLibraryClient) enrichMetadataFromEdition(metadata *BookMetadata, ed
 	// Fill in publisher if missing
 	if metadata.Publisher == "" && len(edition.Publishers) > 0 {
 		metadata.Publisher = edition.Publishers[0]
-	}
-
-	// Fill in page count if missing
-	if metadata.PageCount == 0 && edition.NumberOfPages > 0 {
-		metadata.PageCount = edition.NumberOfPages
 	}
 
 	// Extract publication year if missing
@@ -389,17 +363,6 @@ func (c *OpenLibraryClient) convertSearchDocToMetadata(doc *openLibrarySearchDoc
 		metadata.CoverURL = fmt.Sprintf("https://covers.openlibrary.org/b/isbn/%s-L.jpg", doc.ISBN[0])
 	} else if doc.CoverI != 0 {
 		metadata.CoverURL = fmt.Sprintf("https://covers.openlibrary.org/b/id/%d-L.jpg", doc.CoverI)
-	}
-
-	if len(doc.Subject) > 0 {
-		metadata.Subjects = doc.Subject
-		if len(metadata.Subjects) > 10 {
-			metadata.Subjects = metadata.Subjects[:10]
-		}
-	}
-
-	if doc.Key != "" {
-		metadata.OpenLibraryKey = doc.Key
 	}
 
 	return metadata
@@ -458,15 +421,10 @@ func extractYear(dateStr string) int {
 // OpenLibrary API response types (internal)
 
 type openLibraryBook struct {
-	Key           string      `json:"key"`
-	Title         string      `json:"title"`
-	Authors       []authorRef `json:"authors"`
-	Publishers    []string    `json:"publishers"`
-	PublishDate   string      `json:"publish_date"`
-	NumberOfPages int         `json:"number_of_pages"`
-	Description   any         `json:"description"` // Can be string or {type, value}
-	Subjects      []string    `json:"subjects"`
-	Covers        []int       `json:"covers"`
+	Title       string      `json:"title"`
+	Authors     []authorRef `json:"authors"`
+	Publishers  []string    `json:"publishers"`
+	PublishDate string      `json:"publish_date"`
 }
 
 type authorRef struct {
@@ -474,12 +432,10 @@ type authorRef struct {
 }
 
 type openLibrarySearchResult struct {
-	NumFound int                    `json:"numFound"`
-	Docs     []openLibrarySearchDoc `json:"docs"`
+	Docs []openLibrarySearchDoc `json:"docs"`
 }
 
 type openLibrarySearchDoc struct {
-	Key              string   `json:"key"`
 	Title            string   `json:"title"`
 	AuthorName       []string `json:"author_name"`
 	FirstPublishYear int      `json:"first_publish_year"`
@@ -487,16 +443,12 @@ type openLibrarySearchDoc struct {
 	ISBN             []string `json:"isbn"`
 	CoverI           int      `json:"cover_i"`
 	CoverEditionKey  string   `json:"cover_edition_key"`
-	Subject          []string `json:"subject"`
 }
 
 type openLibraryEdition struct {
-	Key           string   `json:"key"`
-	Title         string   `json:"title"`
-	Publishers    []string `json:"publishers"`
-	PublishDate   string   `json:"publish_date"`
-	ISBN10        []string `json:"isbn_10"`
-	ISBN13        []string `json:"isbn_13"`
-	NumberOfPages int      `json:"number_of_pages"`
-	Covers        []int    `json:"covers"`
+	Title       string   `json:"title"`
+	Publishers  []string `json:"publishers"`
+	PublishDate string   `json:"publish_date"`
+	ISBN10      []string `json:"isbn_10"`
+	ISBN13      []string `json:"isbn_13"`
 }

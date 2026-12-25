@@ -141,21 +141,3 @@ func TestLocalDBAccessor_GetNotesByBook(t *testing.T) {
 	assert.Len(t, notesByBook["Book One"], 2)
 	assert.Len(t, notesByBook["Book Two"], 1)
 }
-
-func TestLocalDBAccessor_RecordBackupImport(t *testing.T) {
-	tempDir := t.TempDir()
-	dbPath := filepath.Join(tempDir, "test.db")
-
-	accessor, err := NewLocalDBAccessor(dbPath)
-	require.NoError(t, err)
-	defer accessor.Close()
-
-	// Initially no import recorded
-	lastImport, err := accessor.GetLastBackupImport("backup-1")
-	require.NoError(t, err)
-	assert.True(t, lastImport.IsZero())
-
-	// Record import
-	importTime := accessor.db.Driver()
-	_ = importTime // just to use the variable
-}

@@ -166,12 +166,6 @@ func TestDownload_TokenError(t *testing.T) {
 
 // --- APIError / IsNotFound ---
 
-func TestAPIError_Error(t *testing.T) {
-	err := &APIError{StatusCode: 409, Body: "conflict"}
-	assert.Contains(t, err.Error(), "409")
-	assert.Contains(t, err.Error(), "conflict")
-}
-
 // --- Options ---
 
 func TestNewClient_Defaults(t *testing.T) {

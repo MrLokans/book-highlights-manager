@@ -167,7 +167,6 @@ func TestMarkdownExporter(t *testing.T) {
 		exporter := NewMarkdownExporter("/vault")
 
 		assert.Equal(t, "/vault", exporter.ExportDir)
-		assert.Equal(t, "index.md", exporter.IndexFileName)
 	})
 
 	t.Run("Export fails when export directory does not exist", func(t *testing.T) {

@@ -16,17 +16,15 @@ import (
 
 // MarkdownExporter writes books and highlights as markdown files with YAML frontmatter.
 type MarkdownExporter struct {
-	ExportDir     string // Directory for markdown exports
-	IndexFileName string
-	Result        ExportResult
+	ExportDir string // Directory for markdown exports
+	Result    ExportResult
 }
 
 // NewMarkdownExporter creates an exporter targeting the given directory.
 func NewMarkdownExporter(exportDir string) *MarkdownExporter {
 	return &MarkdownExporter{
-		ExportDir:     exportDir,
-		IndexFileName: "index.md",
-		Result:        ExportResult{},
+		ExportDir: exportDir,
+		Result:    ExportResult{},
 	}
 }
 
@@ -121,12 +119,7 @@ func GenerateMarkdown(book *entities.Book) string {
 	fmt.Fprintf(&builder, "highlights_count: %d\n", len(book.Highlights))
 
 	// Include book tags in YAML frontmatter
-	tags := collectAllTags(book)
-	if len(tags) > 0 {
-		fmt.Fprintf(&builder, "tags: [%s]\n", strings.Join(tags, ", "))
-	} else {
-		fmt.Fprintf(&builder, "tags: [highlights, books]\n")
-	}
+	fmt.Fprintf(&builder, "tags: [%s]\n", strings.Join(collectAllTags(book), ", "))
 
 	// Count favorites for summary
 	favoriteCount := countFavorites(book.Highlights)
@@ -337,11 +330,6 @@ func writeWordEntry(builder *strings.Builder, word entities.Word) {
 
 // ExportVocabulary exports all vocabulary words to a single markdown file
 func (exporter *MarkdownExporter) ExportVocabulary(words []entities.Word) error {
-	// Check if export directory is configured
-	if exporter.ExportDir == "" {
-		return ErrExportDirNotConfigured
-	}
-
 	exportDir, err := exporter.ensureDirs()
 	if err != nil {
 		return err

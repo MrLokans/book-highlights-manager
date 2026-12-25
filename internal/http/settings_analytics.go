@@ -22,11 +22,6 @@ func NewAnalyticsSettingsController(store *analytics.PlausibleStore) *AnalyticsS
 	}
 }
 
-// GetPlausibleStore returns the underlying store for middleware use
-func (c *AnalyticsSettingsController) GetPlausibleStore() *analytics.PlausibleStore {
-	return c.store
-}
-
 // AnalyticsSettingsResponse is the response for analytics settings API
 type AnalyticsSettingsResponse struct {
 	Success          bool     `json:"success"`

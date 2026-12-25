@@ -19,8 +19,6 @@ const (
 	DBManifestLocator = "mrbooks.db"
 	// OutputDatabaseFile is the name of the extracted database file
 	OutputDatabaseFile = "exported.db"
-	// MoonReaderPackage is the Android package name for MoonReader
-	MoonReaderPackage = "com.flyersoft.moonreader"
 )
 
 // BackupInfo contains information about a MoonReader backup file
@@ -38,13 +36,6 @@ type BackupExtractor struct {
 // NewBackupExtractor creates a new BackupExtractor with the given lookup directory
 func NewBackupExtractor(lookupDir string) *BackupExtractor {
 	return &BackupExtractor{LookupDir: lookupDir}
-}
-
-// NewDefaultBackupExtractor creates a BackupExtractor with the default MoonReader backup location
-func NewDefaultBackupExtractor() *BackupExtractor {
-	homeDir, _ := os.UserHomeDir()
-	defaultPath := filepath.Join(homeDir, "syncthing", "one-plus", "moonreader", "Backup")
-	return &BackupExtractor{LookupDir: defaultPath}
 }
 
 // FindLatestBackup finds the most recent MoonReader backup file
@@ -179,21 +170,6 @@ func (e *BackupExtractor) ExtractDatabase(backupPath string) (dbPath string, tem
 	}
 
 	return outputPath, tempDir, nil
-}
-
-// ExtractLatestDatabase is a convenience method that finds and extracts the latest backup
-func (e *BackupExtractor) ExtractLatestDatabase() (dbPath string, tempDir string, backupTime time.Time, err error) {
-	backup, err := e.FindLatestBackup()
-	if err != nil {
-		return "", "", time.Time{}, err
-	}
-
-	dbPath, tempDir, err = e.ExtractDatabase(backup.Path)
-	if err != nil {
-		return "", "", time.Time{}, err
-	}
-
-	return dbPath, tempDir, backup.ModTime, nil
 }
 
 // findMoonReaderDir finds the MoonReader directory within the extracted backup

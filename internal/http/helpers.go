@@ -52,12 +52,8 @@ const (
 
 // ParsePagination extracts limit and offset from query parameters with validation.
 // Defaults to limit=50, offset=0. Limit is capped at 100.
-// An optional default limit can be passed to override the default of 50.
-func ParsePagination(c *gin.Context, defaultLimit ...int) Pagination {
+func ParsePagination(c *gin.Context) Pagination {
 	limit := defaultPaginationLimit
-	if len(defaultLimit) > 0 && defaultLimit[0] > 0 {
-		limit = defaultLimit[0]
-	}
 
 	if limitStr := c.Query("limit"); limitStr != "" {
 		if l, err := strconv.Atoi(limitStr); err == nil && l > 0 {
@@ -76,32 +72,6 @@ func ParsePagination(c *gin.Context, defaultLimit ...int) Pagination {
 	}
 
 	return Pagination{Limit: limit, Offset: offset}
-}
-
-// PaginatedResponse wraps paginated data with metadata.
-type PaginatedResponse struct {
-	Data       any   `json:"data"`
-	Total      int64 `json:"total"`
-	Limit      int   `json:"limit"`
-	Offset     int   `json:"offset"`
-	HasMore    bool  `json:"has_more"`
-	TotalPages int   `json:"total_pages,omitempty"`
-}
-
-// NewPaginatedResponse creates a PaginatedResponse with computed metadata.
-func NewPaginatedResponse(data any, total int64, p Pagination) PaginatedResponse {
-	totalPages := 0
-	if p.Limit > 0 {
-		totalPages = (int(total) + p.Limit - 1) / p.Limit
-	}
-	return PaginatedResponse{
-		Data:       data,
-		Total:      total,
-		Limit:      p.Limit,
-		Offset:     p.Offset,
-		HasMore:    int64(p.Offset+p.Limit) < total,
-		TotalPages: totalPages,
-	}
 }
 
 // --- Error Response Helpers ---
@@ -160,22 +130,6 @@ func parseIDParam(c *gin.Context, paramName string) (uint, bool) {
 	return uint(id), true
 }
 
-// parseQueryID extracts and validates an unsigned integer ID from query parameters.
-// Returns the parsed ID or responds with a 400 error and returns 0, false.
-func parseQueryID(c *gin.Context, paramName string) (uint, bool) {
-	idStr := c.Query(paramName)
-	if idStr == "" {
-		respondBadRequest(c, paramName+" is required")
-		return 0, false
-	}
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		respondBadRequest(c, "invalid "+paramName)
-		return 0, false
-	}
-	return uint(id), true
-}
-
 // isFormPost reports whether the body is an HTML form rather than JSON.
 // Browsers leave unticked checkboxes out of a form, so there a missing field means "off".
 func isFormPost(c *gin.Context) bool {
@@ -218,15 +172,6 @@ func RenderPage(c *gin.Context, status int, template string, data gin.H) {
 	data["Version"] = GetVersionTemplateData(c)
 
 	c.HTML(status, template, data)
-}
-
-// --- Legacy Helpers (deprecated, use typed alternatives above) ---
-
-// jsonError responds with a JSON error in a consistent format.
-//
-// Deprecated: Use respondBadRequest, respondNotFound, or respondError instead.
-func jsonError(c *gin.Context, status int, message string) {
-	c.JSON(status, ErrorResponse{Error: message})
 }
 
 // importBooks saves and exports books and records the import in the audit log.

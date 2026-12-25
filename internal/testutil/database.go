@@ -2,8 +2,6 @@
 package testutil
 
 import (
-	"fmt"
-	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -13,8 +11,6 @@ import (
 
 	"github.com/mrlokans/assistant/internal/entities"
 )
-
-var userCounter atomic.Int64
 
 // AllEntities returns the full list of entity types for AutoMigrate.
 // Update this single list when adding new entities.
@@ -53,38 +49,6 @@ func NewTestDB(t *testing.T) *gorm.DB {
 	})
 
 	return db
-}
-
-// NewTestDBWith creates an in-memory SQLite database migrating only the specified entities.
-// Useful when you want a minimal schema for focused tests.
-func NewTestDBWith(t *testing.T, models ...any) *gorm.DB {
-	t.Helper()
-	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{
-		Logger: logger.Default.LogMode(logger.Silent),
-	})
-	require.NoError(t, err)
-
-	err = db.AutoMigrate(models...)
-	require.NoError(t, err)
-
-	t.Cleanup(func() {
-		sqlDB, _ := db.DB()
-		_ = sqlDB.Close() //nolint:gosec // best-effort cleanup
-	})
-
-	return db
-}
-
-// SeedUser creates a test user and returns it.
-func SeedUser(t *testing.T, db *gorm.DB) *entities.User {
-	t.Helper()
-	n := userCounter.Add(1)
-	user := &entities.User{
-		Username: fmt.Sprintf("testuser-%d", n),
-		Email:    fmt.Sprintf("testuser-%d@test.com", n),
-	}
-	require.NoError(t, db.Create(user).Error)
-	return user
 }
 
 // SeedSource creates a test source with the given name and returns it.

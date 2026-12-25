@@ -8,47 +8,9 @@ import (
 )
 
 var (
-	// Characters invalid in filenames on most filesystems
-	invalidFilenameChars = regexp.MustCompile(`[<>:"/\\|?*]`)
-	// Whitespace characters to normalize
-	whitespaceChars = regexp.MustCompile(`[\r\n\t]`)
 	// Multiple spaces to collapse
 	multipleSpaces = regexp.MustCompile(`\s+`)
 )
-
-// SanitizeFilename sanitizes a filename for Obsidian compatibility.
-// It removes or replaces characters that are invalid in filenames or
-// problematic in Obsidian (slashes, colons, quotes, hashtags, brackets, etc.)
-func SanitizeFilename(filename string) string {
-	// Remove invalid filename characters
-	filename = invalidFilenameChars.ReplaceAllString(filename, "")
-
-	// Replace newlines/tabs with spaces
-	filename = whitespaceChars.ReplaceAllString(filename, " ")
-
-	// Collapse multiple spaces
-	filename = multipleSpaces.ReplaceAllString(filename, " ")
-
-	// Trim whitespace
-	filename = strings.TrimSpace(filename)
-
-	// Obsidian-specific sanitization
-	filename = strings.ReplaceAll(filename, "#", "")
-	filename = strings.ReplaceAll(filename, "[", "(")
-	filename = strings.ReplaceAll(filename, "]", ")")
-
-	// Limit length (most filesystems support 255, but leave room for extension)
-	if len(filename) > 200 {
-		filename = strings.TrimSpace(filename[:200])
-	}
-
-	// Ensure it's not empty
-	if filename == "" {
-		filename = "Untitled"
-	}
-
-	return filename
-}
 
 // KnownBookExtensions contains file extensions commonly used for e-books
 var KnownBookExtensions = []string{

@@ -50,30 +50,6 @@ func TestParseIDParam_Negative(t *testing.T) {
 	assert.Equal(t, http.StatusBadRequest, w.Code)
 }
 
-func TestParseQueryID_Valid(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest("GET", "/?book_id=456", nil)
-
-	id, ok := parseQueryID(c, "book_id")
-
-	assert.True(t, ok)
-	assert.Equal(t, uint(456), id)
-}
-
-func TestParseQueryID_Missing(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-	c.Request = httptest.NewRequest("GET", "/", nil)
-
-	id, ok := parseQueryID(c, "book_id")
-
-	assert.False(t, ok)
-	assert.Equal(t, uint(0), id)
-	assert.Equal(t, http.StatusBadRequest, w.Code)
-	assert.Contains(t, w.Body.String(), "book_id is required")
-}
-
 func TestIsHTMXRequest(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -110,16 +86,6 @@ func TestRespondHTMXOrJSON_JSON(t *testing.T) {
 
 	assert.Equal(t, http.StatusOK, w.Code)
 	assert.Contains(t, w.Body.String(), `"message":"test"`)
-}
-
-func TestJsonError(t *testing.T) {
-	w := httptest.NewRecorder()
-	c, _ := gin.CreateTestContext(w)
-
-	jsonError(c, http.StatusNotFound, "resource not found")
-
-	assert.Equal(t, http.StatusNotFound, w.Code)
-	assert.Contains(t, w.Body.String(), `"error":"resource not found"`)
 }
 
 func TestRespondNotFound(t *testing.T) {
@@ -178,12 +144,6 @@ func TestParsePagination_Defaults(t *testing.T) {
 	assert.Equal(t, 0, p.Offset)
 }
 
-func TestParsePagination_CustomDefault(t *testing.T) {
-	c := newPaginationContext("")
-	p := ParsePagination(c, 25)
-	assert.Equal(t, 25, p.Limit)
-}
-
 func TestParsePagination_QueryParams(t *testing.T) {
 	c := newPaginationContext("limit=10&offset=20")
 	p := ParsePagination(c)
@@ -228,36 +188,6 @@ func TestParsePagination_InvalidOffset(t *testing.T) {
 }
 
 // --- NewPaginatedResponse ---
-
-func TestNewPaginatedResponse(t *testing.T) {
-	p := Pagination{Limit: 10, Offset: 0}
-	resp := NewPaginatedResponse([]string{"a", "b"}, 25, p)
-	assert.Equal(t, int64(25), resp.Total)
-	assert.Equal(t, 10, resp.Limit)
-	assert.Equal(t, 0, resp.Offset)
-	assert.True(t, resp.HasMore)
-	assert.Equal(t, 3, resp.TotalPages)
-}
-
-func TestNewPaginatedResponse_LastPage(t *testing.T) {
-	p := Pagination{Limit: 10, Offset: 20}
-	resp := NewPaginatedResponse([]string{"a"}, 25, p)
-	// 20+10=30 < 25 → false, so no more pages
-	assert.False(t, resp.HasMore)
-}
-
-func TestNewPaginatedResponse_ExactEnd(t *testing.T) {
-	p := Pagination{Limit: 10, Offset: 20}
-	resp := NewPaginatedResponse(nil, 30, p)
-	assert.False(t, resp.HasMore) // 30 < 30 → false
-}
-
-func TestNewPaginatedResponse_Empty(t *testing.T) {
-	p := Pagination{Limit: 10, Offset: 0}
-	resp := NewPaginatedResponse(nil, 0, p)
-	assert.False(t, resp.HasMore)
-	assert.Equal(t, 0, resp.TotalPages)
-}
 
 func TestMarkColorAndInitial(t *testing.T) {
 	cases := map[string]string{

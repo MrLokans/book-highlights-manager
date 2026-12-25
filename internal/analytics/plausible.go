@@ -3,7 +3,6 @@ package analytics
 
 import (
 	"html/template"
-	"os"
 	"slices"
 	"strings"
 
@@ -244,22 +243,4 @@ var ValidExtensions = []string{
 // IsValidExtension checks if an extension is known
 func IsValidExtension(ext string) bool {
 	return slices.Contains(ValidExtensions, ext)
-}
-
-// GetEffectiveConfigFromEnvOnly returns config based only on environment variables
-// Used during app startup before database is available
-func GetEffectiveConfigFromEnvOnly() *PlausibleConfig {
-	domain := os.Getenv("PLAUSIBLE_DOMAIN")
-	scriptURL := os.Getenv("PLAUSIBLE_SCRIPT_URL")
-	if scriptURL == "" {
-		scriptURL = "https://plausible.io/js/script.js"
-	}
-	extensions := parseExtensions(os.Getenv("PLAUSIBLE_EXTENSIONS"))
-
-	return &PlausibleConfig{
-		Enabled:    domain != "",
-		Domain:     domain,
-		ScriptURL:  scriptURL,
-		Extensions: extensions,
-	}
 }

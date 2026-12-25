@@ -64,12 +64,10 @@ func TestSearchByISBN(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/isbn/9780134685991.json" {
 			response := openLibraryBook{
-				Key:           "/books/OL123M",
-				Title:         "Effective Java",
-				Publishers:    []string{"Addison-Wesley"},
-				PublishDate:   "2018",
-				NumberOfPages: 416,
-				Authors:       []authorRef{{Key: "/authors/OL456A"}},
+				Title:       "Effective Java",
+				Publishers:  []string{"Addison-Wesley"},
+				PublishDate: "2018",
+				Authors:     []authorRef{{Key: "/authors/OL456A"}},
 			}
 			w.Header().Set("Content-Type", "application/json")
 			_ = json.NewEncoder(w).Encode(response)
@@ -149,10 +147,8 @@ func TestSearchByTitle(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/search.json" {
 			response := openLibrarySearchResult{
-				NumFound: 1,
 				Docs: []openLibrarySearchDoc{
 					{
-						Key:              "/works/OL789W",
 						Title:            "Clean Code",
 						AuthorName:       []string{"Robert C. Martin"},
 						FirstPublishYear: 2008,
@@ -195,7 +191,7 @@ func TestSearchByTitle(t *testing.T) {
 
 func TestSearchByTitle_NoResults(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		response := openLibrarySearchResult{NumFound: 0, Docs: []openLibrarySearchDoc{}}
+		response := openLibrarySearchResult{Docs: []openLibrarySearchDoc{}}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(response)
 	}))
