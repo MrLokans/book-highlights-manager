@@ -78,14 +78,9 @@ func (tc *TagsController) DeleteTag(c *gin.Context) {
 	respondSuccess(c, "tag deleted")
 }
 
-// AddTagToBook adds a tag to a book
-// POST /api/books/:id/tags
-func (tc *TagsController) AddTagToBook(c *gin.Context) {
-	bookID, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
+// bindTagID reads the tag to add from the request, creating it if only a name is given.
+// On failure it responds with the error and returns false.
+func (tc *TagsController) bindTagID(c *gin.Context) (uint, bool) {
 	var req struct {
 		TagID   uint   `json:"tag_id" form:"tag_id"`
 		TagName string `json:"tag_name" form:"tag_name"`
@@ -98,19 +93,58 @@ func (tc *TagsController) AddTagToBook(c *gin.Context) {
 		req.TagName = req.Q
 	}
 
-	var tagID uint
 	switch {
 	case req.TagID > 0:
-		tagID = req.TagID
+		return req.TagID, true
 	case req.TagName != "":
 		tag, err := tc.store.GetOrCreateTag(req.TagName)
 		if err != nil {
 			respondInternalError(c, err, "get or create tag")
-			return
+			return 0, false
 		}
-		tagID = tag.ID
+		return tag.ID, true
 	default:
 		respondBadRequest(c, "tag_id or tag_name required")
+		return 0, false
+	}
+}
+
+func (tc *TagsController) respondBookTags(c *gin.Context, bookID uint, message string) {
+	book, err := tc.store.GetBookByID(bookID)
+	if err != nil {
+		respondSuccess(c, message)
+		return
+	}
+	if isHTMXRequest(c) {
+		c.HTML(http.StatusOK, "book-tags", gin.H{"Book": book})
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": message, "tags": book.Tags})
+}
+
+func (tc *TagsController) respondHighlightTags(c *gin.Context, highlightID uint, message string) {
+	highlight, err := tc.store.GetHighlightByID(highlightID)
+	if err != nil {
+		respondSuccess(c, message)
+		return
+	}
+	if isHTMXRequest(c) {
+		c.HTML(http.StatusOK, "highlight-tags", highlight)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"message": message, "tags": highlight.Tags})
+}
+
+// AddTagToBook adds a tag to a book
+// POST /api/books/:id/tags
+func (tc *TagsController) AddTagToBook(c *gin.Context) {
+	bookID, ok := parseIDParam(c, "id")
+	if !ok {
+		return
+	}
+
+	tagID, ok := tc.bindTagID(c)
+	if !ok {
 		return
 	}
 
@@ -119,19 +153,7 @@ func (tc *TagsController) AddTagToBook(c *gin.Context) {
 		return
 	}
 
-	// Return updated book with tags for HTMX
-	book, err := tc.store.GetBookByID(bookID)
-	if err != nil {
-		respondSuccess(c, "tag added")
-		return
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "book-tags", gin.H{"Book": book})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "tag added", "tags": book.Tags})
+	tc.respondBookTags(c, bookID, "tag added")
 }
 
 // RemoveTagFromBook removes a tag from a book
@@ -152,19 +174,7 @@ func (tc *TagsController) RemoveTagFromBook(c *gin.Context) {
 		return
 	}
 
-	// Return updated book with tags for HTMX
-	book, err := tc.store.GetBookByID(bookID)
-	if err != nil {
-		respondSuccess(c, "tag removed")
-		return
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "book-tags", gin.H{"Book": book})
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "tag removed", "tags": book.Tags})
+	tc.respondBookTags(c, bookID, "tag removed")
 }
 
 // AddTagToHighlight adds a tag to a highlight
@@ -175,31 +185,8 @@ func (tc *TagsController) AddTagToHighlight(c *gin.Context) {
 		return
 	}
 
-	var req struct {
-		TagID   uint   `json:"tag_id" form:"tag_id"`
-		TagName string `json:"tag_name" form:"tag_name"`
-		Q       string `json:"q" form:"q"` // alias for tag_name (used by autocomplete input)
-	}
-	_ = c.ShouldBind(&req)
-
-	// Use q as fallback for tag_name (autocomplete input uses q)
-	if req.TagName == "" && req.Q != "" {
-		req.TagName = req.Q
-	}
-
-	var tagID uint
-	switch {
-	case req.TagID > 0:
-		tagID = req.TagID
-	case req.TagName != "":
-		tag, err := tc.store.GetOrCreateTag(req.TagName)
-		if err != nil {
-			respondInternalError(c, err, "get or create tag")
-			return
-		}
-		tagID = tag.ID
-	default:
-		respondBadRequest(c, "tag_id or tag_name required")
+	tagID, ok := tc.bindTagID(c)
+	if !ok {
 		return
 	}
 
@@ -208,19 +195,7 @@ func (tc *TagsController) AddTagToHighlight(c *gin.Context) {
 		return
 	}
 
-	// Return updated highlight with tags for HTMX
-	highlight, err := tc.store.GetHighlightByID(highlightID)
-	if err != nil {
-		respondSuccess(c, "tag added")
-		return
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "highlight-tags", highlight)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "tag added", "tags": highlight.Tags})
+	tc.respondHighlightTags(c, highlightID, "tag added")
 }
 
 // RemoveTagFromHighlight removes a tag from a highlight
@@ -241,19 +216,7 @@ func (tc *TagsController) RemoveTagFromHighlight(c *gin.Context) {
 		return
 	}
 
-	// Return updated highlight with tags for HTMX
-	highlight, err := tc.store.GetHighlightByID(highlightID)
-	if err != nil {
-		respondSuccess(c, "tag removed")
-		return
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "highlight-tags", highlight)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "tag removed", "tags": highlight.Tags})
+	tc.respondHighlightTags(c, highlightID, "tag removed")
 }
 
 // TagSuggest returns tag suggestions for autocomplete

@@ -2,7 +2,6 @@ package http
 
 import (
 	"net/http"
-	"strconv"
 
 	"github.com/gin-gonic/gin"
 
@@ -25,11 +24,7 @@ func NewAuditController(auditService *audit.Service) *AuditController {
 // AuditLogPage renders the audit log UI
 // GET /audit
 func (ac *AuditController) AuditLogPage(c *gin.Context) {
-	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
-	if page < 1 {
-		page = 1
-	}
-
+	page := ParsePageParam(c)
 	eventType := c.Query("type")
 	limit := 25
 	offset := (page - 1) * limit

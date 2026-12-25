@@ -31,139 +31,82 @@ func NewDeleteController(store DeleteStore, auditService *audit.Service) *Delete
 // DeleteBook performs a soft delete on a book (can be restored)
 // DELETE /api/books/:id
 func (dc *DeleteController) DeleteBook(c *gin.Context) {
-	id, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
-	// Get book info for audit logging
-	book, _ := dc.store.GetBookByID(id)
-	bookName := ""
-	if book != nil {
-		bookName = book.Title
-	}
-
-	if err := dc.store.DeleteBook(id); err != nil {
-		respondInternalError(c, err, "delete book")
-		return
-	}
-
-	// Log the delete event
-	if dc.auditService != nil {
-		dc.auditService.LogDelete(auth.GetUserID(c), "book", id, bookName, false)
-	}
-
-	respondHTMXOrJSON(c, "delete-success", gin.H{
-		"Type":    "book",
-		"Message": "Book deleted",
-	})
+	dc.deleteBook(c, dc.store.DeleteBook, false)
 }
 
 // DeleteBookPermanently performs a hard delete on a book (cannot be restored, blocks re-import)
 // DELETE /api/books/:id/permanent
 func (dc *DeleteController) DeleteBookPermanently(c *gin.Context) {
-	id, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
-	// Get book info for audit logging
-	book, _ := dc.store.GetBookByID(id)
-	bookName := ""
-	if book != nil {
-		bookName = book.Title
-	}
-
-	if err := dc.store.DeleteBookPermanently(id); err != nil {
-		respondInternalError(c, err, "delete book permanently")
-		return
-	}
-
-	// Log the delete event
-	if dc.auditService != nil {
-		dc.auditService.LogDelete(auth.GetUserID(c), "book", id, bookName, true)
-	}
-
-	respondHTMXOrJSON(c, "delete-success", gin.H{
-		"Type":    "book",
-		"Message": "Book permanently deleted",
-	})
+	dc.deleteBook(c, dc.store.DeleteBookPermanently, true)
 }
 
 // DeleteHighlight performs a soft delete on a highlight
 // DELETE /api/highlights/:id
 func (dc *DeleteController) DeleteHighlight(c *gin.Context) {
-	id, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
-	// Get the highlight first to return the book ID for HTMX refresh
-	highlight, _ := dc.store.GetHighlightByID(id)
-
-	highlightText := ""
-	if highlight != nil && len(highlight.Text) > 50 {
-		highlightText = highlight.Text[:50] + "..."
-	} else if highlight != nil {
-		highlightText = highlight.Text
-	}
-
-	if err := dc.store.DeleteHighlight(id); err != nil {
-		respondInternalError(c, err, "delete highlight")
-		return
-	}
-
-	// Log the delete event
-	if dc.auditService != nil {
-		dc.auditService.LogDelete(auth.GetUserID(c), "highlight", id, highlightText, false)
-	}
-
-	bookID := uint(0)
-	if highlight != nil {
-		bookID = highlight.BookID
-	}
-	respondHTMXOrJSON(c, "delete-success", gin.H{
-		"Type":    "highlight",
-		"Message": "Highlight deleted",
-		"BookID":  bookID,
-	})
+	dc.deleteHighlight(c, dc.store.DeleteHighlight, false)
 }
 
 // DeleteHighlightPermanently performs a hard delete on a highlight
 // DELETE /api/highlights/:id/permanent
 func (dc *DeleteController) DeleteHighlightPermanently(c *gin.Context) {
+	dc.deleteHighlight(c, dc.store.DeleteHighlightPermanently, true)
+}
+
+func (dc *DeleteController) deleteBook(c *gin.Context, del func(uint) error, permanent bool) {
 	id, ok := parseIDParam(c, "id")
 	if !ok {
 		return
 	}
 
-	// Get the highlight first to return the book ID for HTMX refresh
-	highlight, _ := dc.store.GetHighlightByID(id)
-
-	highlightText := ""
-	if highlight != nil && len(highlight.Text) > 50 {
-		highlightText = highlight.Text[:50] + "..."
-	} else if highlight != nil {
-		highlightText = highlight.Text
+	// Read the title for the audit log before the book is gone
+	name := ""
+	if book, _ := dc.store.GetBookByID(id); book != nil {
+		name = book.Title
 	}
 
-	if err := dc.store.DeleteHighlightPermanently(id); err != nil {
-		respondInternalError(c, err, "delete highlight permanently")
+	if err := del(id); err != nil {
+		respondInternalError(c, err, "delete book")
+		return
+	}
+	dc.logDelete(c, "book", id, name, permanent)
+
+	message := "Book deleted"
+	if permanent {
+		message = "Book permanently deleted"
+	}
+	respondHTMXOrJSON(c, "delete-success", gin.H{"Type": "book", "Message": message})
+}
+
+func (dc *DeleteController) deleteHighlight(c *gin.Context, del func(uint) error, permanent bool) {
+	id, ok := parseIDParam(c, "id")
+	if !ok {
 		return
 	}
 
-	// Log the delete event
-	if dc.auditService != nil {
-		dc.auditService.LogDelete(auth.GetUserID(c), "highlight", id, highlightText, true)
+	// Read the text and book ID before the highlight is gone
+	text, bookID := "", uint(0)
+	if highlight, _ := dc.store.GetHighlightByID(id); highlight != nil {
+		text, bookID = highlight.Text, highlight.BookID
+	}
+	if len(text) > 50 {
+		text = text[:50] + "..."
 	}
 
-	bookID := uint(0)
-	if highlight != nil {
-		bookID = highlight.BookID
+	if err := del(id); err != nil {
+		respondInternalError(c, err, "delete highlight")
+		return
 	}
-	respondHTMXOrJSON(c, "delete-success", gin.H{
-		"Type":    "highlight",
-		"Message": "Highlight permanently deleted",
-		"BookID":  bookID,
-	})
+	dc.logDelete(c, "highlight", id, text, permanent)
+
+	message := "Highlight deleted"
+	if permanent {
+		message = "Highlight permanently deleted"
+	}
+	respondHTMXOrJSON(c, "delete-success", gin.H{"Type": "highlight", "Message": message, "BookID": bookID})
+}
+
+func (dc *DeleteController) logDelete(c *gin.Context, entityType string, id uint, name string, permanent bool) {
+	if dc.auditService != nil {
+		dc.auditService.LogDelete(auth.GetUserID(c), entityType, id, name, permanent)
+	}
 }

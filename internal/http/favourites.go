@@ -21,46 +21,29 @@ func NewFavouritesController(store *favouritesdb.Repository) *FavouritesControll
 // AddFavourite marks a highlight as favourite.
 // POST /api/highlights/:id/favourite
 func (fc *FavouritesController) AddFavourite(c *gin.Context) {
-	id, ok := parseIDParam(c, "id")
-	if !ok {
-		return
-	}
-
-	if err := fc.store.SetHighlightFavourite(id, true); err != nil {
-		respondInternalError(c, err, "add favourite")
-		return
-	}
-
-	highlight, err := fc.store.GetHighlightByID(id)
-	if err != nil {
-		respondSuccess(c, "favourite added")
-		return
-	}
-
-	if isHTMXRequest(c) {
-		c.HTML(http.StatusOK, "favourite-button", highlight)
-		return
-	}
-
-	c.JSON(http.StatusOK, gin.H{"message": "favourite added", "highlight": highlight})
+	fc.setFavourite(c, true, "favourite added")
 }
 
 // RemoveFavourite removes a highlight from favourites.
 // DELETE /api/highlights/:id/favourite
 func (fc *FavouritesController) RemoveFavourite(c *gin.Context) {
+	fc.setFavourite(c, false, "favourite removed")
+}
+
+func (fc *FavouritesController) setFavourite(c *gin.Context, favourite bool, message string) {
 	id, ok := parseIDParam(c, "id")
 	if !ok {
 		return
 	}
 
-	if err := fc.store.SetHighlightFavourite(id, false); err != nil {
-		respondInternalError(c, err, "remove favourite")
+	if err := fc.store.SetHighlightFavourite(id, favourite); err != nil {
+		respondInternalError(c, err, "set favourite")
 		return
 	}
 
 	highlight, err := fc.store.GetHighlightByID(id)
 	if err != nil {
-		respondSuccess(c, "favourite removed")
+		respondSuccess(c, message)
 		return
 	}
 
@@ -69,7 +52,7 @@ func (fc *FavouritesController) RemoveFavourite(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"message": "favourite removed", "highlight": highlight})
+	c.JSON(http.StatusOK, gin.H{"message": message, "highlight": highlight})
 }
 
 // FavouritesPage renders the favourites page.

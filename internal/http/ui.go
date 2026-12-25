@@ -37,42 +37,13 @@ func NewUIController(reader exporters.BookReader, bookLister *books.Repository, 
 
 // BooksPage renders the main books listing page.
 func (controller *UIController) BooksPage(c *gin.Context) {
-	opts := books.ListBooksOptions{
-		Query:   c.Query("q"),
-		Sort:    c.DefaultQuery("sort", "date_desc"),
-		Page:    ParsePageParam(c),
-		PerPage: 20,
-	}
-
-	if tagIDStr := c.Query("tag"); tagIDStr != "" {
-		tagID, err := strconv.ParseUint(tagIDStr, 10, 32)
-		if err == nil {
-			opts.TagID = uint(tagID)
-		}
-	}
-
-	result, err := controller.bookLister.ListBooks(opts)
+	data, err := controller.listBooks(c)
 	if err != nil {
 		c.String(http.StatusInternalServerError, "Error loading books: %s", err.Error())
 		return
 	}
-
-	var tags []entities.Tag
-	if controller.tagStore != nil {
-		tags, _ = controller.tagStore.GetAllTags()
-	}
-
-	RenderPage(c, http.StatusOK, "books", gin.H{
-		"ActivePage":    "books",
-		"Books":         result.Books,
-		"BookCount":     result.TotalCount,
-		"Tags":          tags,
-		"SelectedTagID": opts.TagID,
-		"SearchQuery":   opts.Query,
-		"Sort":          opts.Sort,
-		"Page":          result.Page,
-		"TotalPages":    result.TotalPages,
-	})
+	data["ActivePage"] = "books"
+	RenderPage(c, http.StatusOK, "books", data)
 }
 
 // BookPage renders a single book detail page.
@@ -98,6 +69,16 @@ func (controller *UIController) BookPage(c *gin.Context) {
 
 // SearchBooks handles HTMX search requests, returning the books-content partial.
 func (controller *UIController) SearchBooks(c *gin.Context) {
+	data, err := controller.listBooks(c)
+	if err != nil {
+		respondInternalError(c, err, "search books")
+		return
+	}
+	c.HTML(http.StatusOK, "books-content", data)
+}
+
+// listBooks loads the page of books the query string asks for, as template data.
+func (controller *UIController) listBooks(c *gin.Context) (gin.H, error) {
 	opts := books.ListBooksOptions{
 		Query:   c.Query("q"),
 		Sort:    c.DefaultQuery("sort", "date_desc"),
@@ -114,8 +95,7 @@ func (controller *UIController) SearchBooks(c *gin.Context) {
 
 	result, err := controller.bookLister.ListBooks(opts)
 	if err != nil {
-		respondInternalError(c, err, "search books")
-		return
+		return nil, err
 	}
 
 	var tags []entities.Tag
@@ -123,7 +103,7 @@ func (controller *UIController) SearchBooks(c *gin.Context) {
 		tags, _ = controller.tagStore.GetAllTags()
 	}
 
-	c.HTML(http.StatusOK, "books-content", gin.H{
+	return gin.H{
 		"Books":         result.Books,
 		"BookCount":     result.TotalCount,
 		"Tags":          tags,
@@ -132,7 +112,7 @@ func (controller *UIController) SearchBooks(c *gin.Context) {
 		"Sort":          opts.Sort,
 		"Page":          result.Page,
 		"TotalPages":    result.TotalPages,
-	})
+	}, nil
 }
 
 // DownloadMarkdown exports a single book as a markdown file download.
