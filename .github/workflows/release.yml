@@ -15,6 +15,7 @@ jobs:
 
     # SQLite needs CGO, so each platform builds on its own runner.
     strategy:
+      fail-fast: false # a platform that fails must not cancel the others
       matrix:
         include:
           - os: ubuntu-latest
@@ -73,7 +74,10 @@ jobs:
           "./$BINARY${{ matrix.suffix }}" kindle-import -file clippings.txt -db smoke.db
 
       - name: Create checksum
-        run: shasum -a 256 "$BINARY${{ matrix.suffix }}" > "$BINARY.sha256"
+        # Windows only has sha256sum; older macOS only has shasum
+        run: |
+          sum=$(command -v sha256sum || echo "shasum -a 256")
+          $sum "$BINARY${{ matrix.suffix }}" > "$BINARY.sha256"
 
       - name: Upload release artifacts
         uses: softprops/action-gh-release@v3
