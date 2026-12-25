@@ -157,9 +157,9 @@ func (s *SettingsStore) SetReadwiseSyncStatus(status, message string, highlights
 	return s.db.SetSetting(entities.SettingKeyReadwiseSyncHighlightsSynced, strconv.Itoa(highlightsSynced))
 }
 
-// GetReadwiseSyncLastAt returns the last successful sync timestamp (used for incremental sync)
-func (s *SettingsStore) GetReadwiseSyncLastAt() *time.Time {
-	setting, err := s.db.GetSetting(entities.SettingKeyReadwiseSyncLastAt)
+// GetReadwiseSyncSince returns the start time of the last fully successful sync, or nil if a full sync is needed.
+func (s *SettingsStore) GetReadwiseSyncSince() *time.Time {
+	setting, err := s.db.GetSetting(entities.SettingKeyReadwiseSyncSince)
 	if err != nil || setting.Value == "" {
 		return nil
 	}
@@ -168,6 +168,11 @@ func (s *SettingsStore) GetReadwiseSyncLastAt() *time.Time {
 		return nil
 	}
 	return &ts
+}
+
+// SetReadwiseSyncSince stores where the next incremental sync starts. Call it only when nothing failed.
+func (s *SettingsStore) SetReadwiseSyncSince(startedAt time.Time) error {
+	return s.db.SetSetting(entities.SettingKeyReadwiseSyncSince, startedAt.UTC().Format(time.RFC3339))
 }
 
 // ClearReadwiseSyncSettings removes all related settings from the database.

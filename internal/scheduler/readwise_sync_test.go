@@ -370,8 +370,16 @@ func TestReadwiseSyncScheduler_RunSync_SourceLookupError(t *testing.T) {
 	assert.Contains(t, db.settings["readwise_sync_last_message"], "source not found")
 }
 
-func TestReadwiseSyncScheduler_RunSync_SaveBookError(t *testing.T) {
-	_, client := newReadwiseTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+// A failed run must not move the point the next incremental sync starts from.
+func TestReadwiseSyncScheduler_RunSync_RetriesFromLastSuccess(t *testing.T) {
+	var gotSince []string
+	status := http.StatusOK
+	_, client := newReadwiseTestClient(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotSince = append(gotSince, r.URL.Query().Get("updatedAfter"))
+		if status != http.StatusOK {
+			w.WriteHeader(status)
+			return
+		}
 		json.NewEncoder(w).Encode(readwise.ExportResponse{
 			Count: 1,
 			Results: []readwise.BookData{
@@ -383,16 +391,35 @@ func TestReadwiseSyncScheduler_RunSync_SaveBookError(t *testing.T) {
 	db := newMockSettingsDB()
 	db.settings["readwise_sync_enabled"] = "true"
 	db.settings["readwise_sync_token"] = "tok"
+	// Written by older versions even when a sync failed, so it can't be trusted as a start point.
+	db.settings["readwise_sync_last_at"] = "2026-01-01T00:00:00Z"
 	store := settingsstore.New(db)
 
 	saver := &mockBookSaver{err: fmt.Errorf("db write error")}
 	source := &mockSourceLookup{source: &entities.Source{ID: 1}}
 	sched := NewReadwiseSyncScheduler(saver, source, store, client, nil)
-	sched.runSync(context.Background())
 
-	// Still reports success but with 0 books processed (all failed)
+	sched.runSync(context.Background()) // book fails to save
+	assert.Equal(t, "failed", db.settings["readwise_sync_last_status"])
+	assert.Contains(t, db.settings["readwise_sync_last_message"], "Imported 0 of 1 books")
+	assert.Contains(t, db.settings["readwise_sync_last_message"], "Book")
+	assert.Equal(t, "0", db.settings["readwise_sync_highlights_synced"])
+
+	status = http.StatusUnauthorized
+	sched.runSync(context.Background()) // fetch fails
+
+	status, saver.err = http.StatusOK, nil
+	started := time.Now().UTC().Truncate(time.Second)
+	sched.runSync(context.Background()) // succeeds
 	assert.Equal(t, "success", db.settings["readwise_sync_last_status"])
-	assert.Contains(t, db.settings["readwise_sync_last_message"], "Imported 0 books")
+
+	sched.runSync(context.Background()) // incremental
+
+	require.Len(t, gotSince, 4)
+	assert.Equal(t, []string{"", "", ""}, gotSince[:3])
+	since, err := time.Parse(time.RFC3339, gotSince[3])
+	require.NoError(t, err)
+	assert.WithinDuration(t, started, since, 2*time.Second)
 }
 
 func TestReadwiseSyncScheduler_RunSync_SkipWhenAlreadySyncing(t *testing.T) {

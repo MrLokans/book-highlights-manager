@@ -204,21 +204,17 @@ func TestReadwiseSyncStatus(t *testing.T) {
 	assert.Zero(t, status.HighlightsSynced)
 }
 
-func TestReadwiseSyncLastAt(t *testing.T) {
+func TestReadwiseSyncSince(t *testing.T) {
 	db, cleanup := setupTestDB(t)
 	defer cleanup()
 	store := New(db)
 
-	// Initially nil
-	assert.Nil(t, store.GetReadwiseSyncLastAt())
+	require.NoError(t, store.SetReadwiseSyncStatus("failed", "test", 0))
+	assert.Nil(t, store.GetReadwiseSyncSince(), "a status update must not move the sync start point")
 
-	// After setting status, should have a timestamp
-	err := store.SetReadwiseSyncStatus("success", "test", 50)
-	require.NoError(t, err)
-
-	lastAt := store.GetReadwiseSyncLastAt()
-	assert.NotNil(t, lastAt)
-	assert.True(t, time.Since(*lastAt) < time.Minute)
+	started := time.Date(2026, 5, 1, 10, 0, 0, 0, time.FixedZone("CEST", 7200))
+	require.NoError(t, store.SetReadwiseSyncSince(started))
+	assert.True(t, started.Equal(*store.GetReadwiseSyncSince()))
 }
 
 func TestClearReadwiseSyncSettings(t *testing.T) {

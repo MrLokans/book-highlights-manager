@@ -38,7 +38,8 @@ const (
 	SettingKeyReadwiseSyncEnabled          = "readwise_sync_enabled"
 	SettingKeyReadwiseSyncToken            = "readwise_sync_token"
 	SettingKeyReadwiseSyncSchedule         = "readwise_sync_schedule"
-	SettingKeyReadwiseSyncLastAt           = "readwise_sync_last_at"
+	SettingKeyReadwiseSyncLastAt           = "readwise_sync_last_at" // last attempt, shown in the UI
+	SettingKeyReadwiseSyncSince            = "readwise_sync_since"   // start of the last fully successful sync
 	SettingKeyReadwiseSyncLastStatus       = "readwise_sync_last_status"
 	SettingKeyReadwiseSyncLastMessage      = "readwise_sync_last_message"
 	SettingKeyReadwiseSyncHighlightsSynced = "readwise_sync_highlights_synced"

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -235,17 +236,17 @@ func (s *ReadwiseSyncScheduler) runSync(parent context.Context) {
 	slog.Info("Readwise sync: starting import from Readwise API")
 	startTime := time.Now()
 
-	lastSyncAt := s.settingsStore.GetReadwiseSyncLastAt()
-	if lastSyncAt != nil {
-		slog.Info("Readwise sync: incremental sync", "since", lastSyncAt.Format(time.RFC3339))
+	since := s.settingsStore.GetReadwiseSyncSince()
+	if since != nil {
+		slog.Info("Readwise sync: incremental sync", "since", since.Format(time.RFC3339))
 	} else {
-		slog.Info("Readwise sync: full sync (no previous sync found)")
+		slog.Info("Readwise sync: full sync (no previous successful sync)")
 	}
 
 	ctx, cancel := context.WithTimeout(parent, readwiseSyncTimeout)
 	defer cancel()
 
-	books, err := s.client.ExportAll(ctx, config.Token, lastSyncAt)
+	books, err := s.client.ExportAll(ctx, config.Token, since)
 	if err != nil {
 		errMsg := fmt.Sprintf("Failed to fetch from Readwise API: %v", err)
 		slog.Error("Readwise sync failed", "error", errMsg)
@@ -256,6 +257,7 @@ func (s *ReadwiseSyncScheduler) runSync(parent context.Context) {
 
 	if len(books) == 0 {
 		slog.Info("Readwise sync: no new books/highlights to import")
+		s.advanceSince(startTime)
 		_ = s.settingsStore.SetReadwiseSyncStatus("success", "No new data to import", 0)
 		s.logAudit("No new data to import", nil)
 		return
@@ -272,23 +274,50 @@ func (s *ReadwiseSyncScheduler) runSync(parent context.Context) {
 
 	var totalHighlights int
 	var booksProcessed int
+	var failed []string
 	for _, bookData := range books {
 		book := convertReadwiseBook(bookData, source.ID)
-		totalHighlights += len(book.Highlights)
 
 		if err := s.bookSaver.SaveBook(&book); err != nil {
 			slog.Warn("Readwise sync: failed to save book", "title", book.Title, "error", err)
+			failed = append(failed, book.Title)
 			continue
 		}
+		totalHighlights += len(book.Highlights)
 		booksProcessed++
 	}
 
+	if len(failed) > 0 {
+		errMsg := fmt.Sprintf("Imported %d of %d books; failed: %s", booksProcessed, len(books), summarizeTitles(failed))
+		slog.Error("Readwise sync incomplete", "error", errMsg)
+		_ = s.settingsStore.SetReadwiseSyncStatus("failed", errMsg, totalHighlights)
+		s.logAudit(errMsg, fmt.Errorf("%d books failed to save", len(failed)))
+		return
+	}
+
+	s.advanceSince(startTime)
 	duration := time.Since(startTime)
 	successMsg := fmt.Sprintf("Imported %d books with %d highlights in %v",
 		booksProcessed, totalHighlights, duration.Round(time.Millisecond))
 	slog.Info("Readwise sync completed", "summary", successMsg)
 	_ = s.settingsStore.SetReadwiseSyncStatus("success", successMsg, totalHighlights)
 	s.logAudit(successMsg, nil)
+}
+
+// advanceSince makes the next sync fetch only changes made after this one started.
+func (s *ReadwiseSyncScheduler) advanceSince(startedAt time.Time) {
+	if err := s.settingsStore.SetReadwiseSyncSince(startedAt); err != nil {
+		slog.Warn("Readwise sync: couldn't store the sync start, the next sync refetches", "error", err)
+	}
+}
+
+// summarizeTitles lists up to three titles, so status messages stay short.
+func summarizeTitles(titles []string) string {
+	const limit = 3
+	if len(titles) <= limit {
+		return strings.Join(titles, ", ")
+	}
+	return fmt.Sprintf("%s and %d more", strings.Join(titles[:limit], ", "), len(titles)-limit)
 }
 
 func (s *ReadwiseSyncScheduler) logAudit(description string, err error) {
