@@ -1,27 +1,21 @@
 package cli
 
 import (
-	"errors"
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 
 	"github.com/mrlokans/assistant/internal/config"
-	"github.com/mrlokans/assistant/internal/database"
-	"github.com/mrlokans/assistant/internal/entities"
-	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/kindle"
 )
 
 // KindleImportCommand handles importing highlights from Kindle My Clippings.txt
 type KindleImportCommand struct {
-	ClippingsPath  string
-	DatabasePath   string
-	OutputDir      string
-	ExportMarkdown bool
-	Verbose        bool
-	DryRun         bool
+	ClippingsPath string
+	DatabasePath  string
+	OutputDir     string
+	Verbose       bool
+	DryRun        bool
 }
 
 // ParseFlags parses command-line flags for the Kindle import.
@@ -60,8 +54,6 @@ func (cmd *KindleImportCommand) ParseFlags(args []string) error {
 		return fmt.Errorf("required flag -file not provided")
 	}
 
-	cmd.ExportMarkdown = cmd.OutputDir != ""
-
 	return nil
 }
 
@@ -97,78 +89,7 @@ func (cmd *KindleImportCommand) Run() error {
 		return fmt.Errorf("failed to parse clippings: %w", err)
 	}
 
-	if len(books) == 0 {
-		fmt.Println("No books with highlights found in clippings file")
-		return nil
-	}
-
-	// Count total highlights
-	totalHighlights := 0
-	for _, book := range books {
-		totalHighlights += len(book.Highlights)
-	}
-
-	fmt.Printf("Found %d books with %d total highlights\n", len(books), totalHighlights)
-
-	if cmd.Verbose {
-		fmt.Println("\n=== Books Found ===")
-		for i, book := range books {
-			authorStr := book.Author
-			if authorStr == "" {
-				authorStr = "(no author)"
-			}
-			fmt.Printf("%d. \"%s\" by %s (%d highlights)\n",
-				i+1, book.Title, authorStr, len(book.Highlights))
-		}
-	}
-
-	if cmd.DryRun {
-		fmt.Println("\nDry run complete. Use without -dry-run to import.")
-		return nil
-	}
-
-	// Convert database path to absolute
-	absDBPath, err := filepath.Abs(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for database: %w", err)
-	}
-	cmd.DatabasePath = absDBPath
-
-	fmt.Printf("\nSaving to database: %s\n", cmd.DatabasePath)
-
-	// Initialize database
-	db, err := database.NewDatabase(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to initialize database: %w", err)
-	}
-	defer db.Close()
-
-	err = importBooksToDatabase(db, books, cmd.Verbose)
-
-	if cmd.ExportMarkdown {
-		err = errors.Join(err, cmd.exportToMarkdown(books))
-	}
-	if err != nil {
-		return err
-	}
-
-	fmt.Println("\nImport complete!")
-	return nil
-}
-
-func (cmd *KindleImportCommand) exportToMarkdown(books []entities.Book) error {
-	absOutputDir, err := filepath.Abs(cmd.OutputDir)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for output: %w", err)
-	}
-
-	fmt.Printf("\nExporting to markdown: %s\n", absOutputDir)
-	mdExporter := exporters.NewMarkdownExporter(absOutputDir)
-	result, err := mdExporter.Export(books)
-	if err != nil {
-		return fmt.Errorf("failed to export to markdown: %w", err)
-	}
-
-	fmt.Printf("Exported %d books to markdown\n", result.BooksProcessed)
-	return result.Failures()
+	return importBooks(books, importOptions{
+		DatabasePath: cmd.DatabasePath, OutputDir: cmd.OutputDir, Verbose: cmd.Verbose, DryRun: cmd.DryRun,
+	})
 }

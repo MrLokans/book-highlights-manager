@@ -9,7 +9,6 @@ import (
 
 	"github.com/mrlokans/assistant/internal/config"
 	"github.com/mrlokans/assistant/internal/entities"
-	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/moonreader"
 	"github.com/mrlokans/assistant/internal/oauth2"
 	"github.com/mrlokans/assistant/internal/oauth2/providers"
@@ -110,48 +109,14 @@ func (cmd *MoonReaderDropboxCommand) Run() error {
 		return cmd.listBackups(tokenSource)
 	}
 
-	// Convert paths to absolute
-	absOutputDir, err := filepath.Abs(cmd.OutputDir)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for output: %w", err)
-	}
-	cmd.OutputDir = absOutputDir
-
-	absDBPath, err := filepath.Abs(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for database: %w", err)
-	}
-	cmd.DatabasePath = absDBPath
-
-	// Initialize local database
-	accessor, err := moonreader.NewLocalDBAccessor(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to initialize local database: %w", err)
-	}
-	defer accessor.Close()
-
-	fmt.Printf("Database: %s\n", cmd.DatabasePath)
-	fmt.Printf("Output: %s\n", cmd.OutputDir)
-
-	// Import from Dropbox unless export-only mode
+	var readNotes func() ([]*moonreader.Note, error)
 	if !cmd.ExportOnly {
 		if tokenSource == nil {
 			return fmt.Errorf("dropbox access token required: set DROPBOX_ACCESS_TOKEN environment variable, use -token flag, or run '%s dropbox-auth' to authenticate and save tokens", os.Args[0])
 		}
-		if err := cmd.importFromDropbox(tokenSource, accessor); err != nil {
-			return err
-		}
-	} else {
-		fmt.Println("\nSkipping Dropbox import (export-only mode)")
+		readNotes = func() ([]*moonreader.Note, error) { return cmd.readNotes(tokenSource) }
 	}
-
-	// Export to markdown
-	if err := cmd.exportToMarkdown(accessor); err != nil {
-		return err
-	}
-
-	fmt.Println("\nSync complete!")
-	return nil
+	return syncMoonReader(cmd.DatabasePath, cmd.OutputDir, cmd.Verbose, readNotes)
 }
 
 // getTokenSource returns a token source for Dropbox API access
@@ -267,7 +232,7 @@ func (cmd *MoonReaderDropboxCommand) listBackups(tokenSource oauth2.TokenSource)
 	return nil
 }
 
-func (cmd *MoonReaderDropboxCommand) importFromDropbox(tokenSource oauth2.TokenSource, accessor *moonreader.LocalDBAccessor) error {
+func (cmd *MoonReaderDropboxCommand) readNotes(tokenSource oauth2.TokenSource) ([]*moonreader.Note, error) {
 	fmt.Println("\nImporting from Dropbox...")
 
 	ctx := context.Background()
@@ -276,7 +241,7 @@ func (cmd *MoonReaderDropboxCommand) importFromDropbox(tokenSource oauth2.TokenS
 	fmt.Printf("Looking for backups in Dropbox: %s\n", cmd.DropboxPath)
 	dbPath, latest, cleanup, err := moonreader.ExtractLatestDropboxBackup(ctx, client, cmd.DropboxPath)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer cleanup()
 
@@ -287,65 +252,9 @@ func (cmd *MoonReaderDropboxCommand) importFromDropbox(tokenSource oauth2.TokenS
 	dbReader := moonreader.NewBackupDBReader(dbPath)
 	notes, err := dbReader.GetNotes()
 	if err != nil {
-		return fmt.Errorf("failed to read notes from backup: %w", err)
+		return nil, fmt.Errorf("failed to read notes from backup: %w", err)
 	}
 
 	fmt.Printf("Found %d highlights in backup\n", len(notes))
-
-	if len(notes) == 0 {
-		fmt.Println("Warning: No highlights found in backup")
-		return nil
-	}
-
-	// Upsert notes to local database
-	if err := accessor.UpsertNotes(notes); err != nil {
-		return fmt.Errorf("failed to save notes: %w", err)
-	}
-
-	fmt.Printf("Saved %d highlights to local database\n", len(notes))
-
-	// Group by book for summary
-	bookCount := make(map[string]int)
-	for _, note := range notes {
-		bookCount[note.BookTitle]++
-	}
-	fmt.Printf("Highlights from %d books\n", len(bookCount))
-
-	if cmd.Verbose {
-		fmt.Println("\n=== Books with highlights ===")
-		for title, count := range bookCount {
-			fmt.Printf("  - %s: %d highlights\n", title, count)
-		}
-	}
-
-	return nil
-}
-
-func (cmd *MoonReaderDropboxCommand) exportToMarkdown(accessor *moonreader.LocalDBAccessor) error {
-	fmt.Println("\nExporting to Obsidian markdown...")
-
-	// Get notes grouped by book
-	notesByBook, err := accessor.GetNotesByBook()
-	if err != nil {
-		return fmt.Errorf("failed to get notes: %w", err)
-	}
-
-	if len(notesByBook) == 0 {
-		fmt.Println("No books to export")
-		return nil
-	}
-
-	// Convert to entities
-	books := moonreader.ConvertToEntities(notesByBook)
-
-	// Use the main markdown exporter
-	mdExporter := exporters.NewMarkdownExporter(cmd.OutputDir)
-	result, err := mdExporter.Export(books)
-	if err != nil {
-		return fmt.Errorf("failed to export: %w", err)
-	}
-
-	fmt.Printf("Exported %d books with %d highlights\n", result.BooksProcessed, result.HighlightsProcessed)
-
-	return result.Failures()
+	return notes, nil
 }

@@ -7,7 +7,6 @@ import (
 	"path/filepath"
 
 	"github.com/mrlokans/assistant/internal/config"
-	"github.com/mrlokans/assistant/internal/exporters"
 	"github.com/mrlokans/assistant/internal/moonreader"
 )
 
@@ -59,140 +58,50 @@ func (cmd *MoonReaderSyncCommand) ParseFlags(args []string) error {
 
 // Run executes the sync command
 func (cmd *MoonReaderSyncCommand) Run() error {
-	fmt.Println("🌙 MoonReader Sync")
-	fmt.Println("==================")
+	fmt.Println("MoonReader Sync")
+	fmt.Println("===============")
 
-	// Convert paths to absolute
-	absOutputDir, err := filepath.Abs(cmd.OutputDir)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for output: %w", err)
+	readNotes := cmd.readNotes
+	if cmd.ExportOnly {
+		readNotes = nil
 	}
-	cmd.OutputDir = absOutputDir
-
-	absDBPath, err := filepath.Abs(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to get absolute path for database: %w", err)
-	}
-	cmd.DatabasePath = absDBPath
-
-	// Initialize local database
-	accessor, err := moonreader.NewLocalDBAccessor(cmd.DatabasePath)
-	if err != nil {
-		return fmt.Errorf("failed to initialize local database: %w", err)
-	}
-	defer accessor.Close()
-
-	fmt.Printf("📁 Database: %s\n", cmd.DatabasePath)
-	fmt.Printf("📁 Output: %s\n", cmd.OutputDir)
-
-	// Import from backup unless export-only mode
-	if !cmd.ExportOnly {
-		if err := cmd.importFromBackup(accessor); err != nil {
-			return err
-		}
-	} else {
-		fmt.Println("\n⏭️  Skipping backup import (export-only mode)")
-	}
-
-	// Export to markdown
-	if err := cmd.exportToMarkdown(accessor); err != nil {
-		return err
-	}
-
-	fmt.Println("\n✅ Sync complete!")
-	return nil
+	return syncMoonReader(cmd.DatabasePath, cmd.OutputDir, cmd.Verbose, readNotes)
 }
 
-func (cmd *MoonReaderSyncCommand) importFromBackup(accessor *moonreader.LocalDBAccessor) error {
-	fmt.Println("\n📦 Importing from MoonReader backup...")
+func (cmd *MoonReaderSyncCommand) readNotes() ([]*moonreader.Note, error) {
+	fmt.Println("\nImporting from MoonReader backup...")
 
 	// Create backup extractor
 	extractor := moonreader.NewBackupExtractor(cmd.BackupDir)
 
 	// Find and extract latest backup
-	fmt.Printf("🔍 Looking for backups in: %s\n", cmd.BackupDir)
+	fmt.Printf("Looking for backups in: %s\n", cmd.BackupDir)
 
 	backup, err := extractor.FindLatestBackup()
 	if err != nil {
-		return fmt.Errorf("failed to find backup: %w", err)
+		return nil, fmt.Errorf("failed to find backup: %w", err)
 	}
 
-	fmt.Printf("📄 Found backup: %s (modified: %s)\n",
+	fmt.Printf("Found backup: %s (modified: %s)\n",
 		filepath.Base(backup.Path),
 		backup.ModTime.Format("2006-01-02 15:04:05"))
 
 	// Extract database
 	dbPath, tempDir, err := extractor.ExtractDatabase(backup.Path)
 	if err != nil {
-		return fmt.Errorf("failed to extract backup: %w", err)
+		return nil, fmt.Errorf("failed to extract backup: %w", err)
 	}
 	defer os.RemoveAll(tempDir) // Clean up temp directory
 
-	fmt.Printf("📂 Extracted database to: %s\n", dbPath)
+	fmt.Printf("Extracted database to: %s\n", dbPath)
 
 	// Read notes from backup
 	reader := moonreader.NewBackupDBReader(dbPath)
 	notes, err := reader.GetNotes()
 	if err != nil {
-		return fmt.Errorf("failed to read notes from backup: %w", err)
+		return nil, fmt.Errorf("failed to read notes from backup: %w", err)
 	}
 
-	fmt.Printf("📝 Found %d highlights in backup\n", len(notes))
-
-	if len(notes) == 0 {
-		fmt.Println("⚠️  No highlights found in backup")
-		return nil
-	}
-
-	// Upsert notes to local database
-	if err := accessor.UpsertNotes(notes); err != nil {
-		return fmt.Errorf("failed to save notes: %w", err)
-	}
-
-	fmt.Printf("💾 Saved %d highlights to local database\n", len(notes))
-
-	// Group by book for summary
-	bookCount := make(map[string]int)
-	for _, note := range notes {
-		bookCount[note.BookTitle]++
-	}
-	fmt.Printf("📚 Highlights from %d books\n", len(bookCount))
-
-	if cmd.Verbose {
-		fmt.Println("\n=== Books with highlights ===")
-		for title, count := range bookCount {
-			fmt.Printf("  - %s: %d highlights\n", title, count)
-		}
-	}
-
-	return nil
-}
-
-func (cmd *MoonReaderSyncCommand) exportToMarkdown(accessor *moonreader.LocalDBAccessor) error {
-	fmt.Println("\n📤 Exporting to Obsidian markdown...")
-
-	// Get notes grouped by book
-	notesByBook, err := accessor.GetNotesByBook()
-	if err != nil {
-		return fmt.Errorf("failed to get notes: %w", err)
-	}
-
-	if len(notesByBook) == 0 {
-		fmt.Println("ℹ️  No books to export")
-		return nil
-	}
-
-	// Convert to entities
-	books := moonreader.ConvertToEntities(notesByBook)
-
-	// Use the main markdown exporter
-	mdExporter := exporters.NewMarkdownExporter(cmd.OutputDir)
-	result, err := mdExporter.Export(books)
-	if err != nil {
-		return fmt.Errorf("failed to export: %w", err)
-	}
-
-	fmt.Printf("✅ Exported %d books with %d highlights\n", result.BooksProcessed, result.HighlightsProcessed)
-
-	return result.Failures()
+	fmt.Printf("Found %d highlights in backup\n", len(notes))
+	return notes, nil
 }
