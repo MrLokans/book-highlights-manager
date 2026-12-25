@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Kindle imports no longer put the first highlight of a file in a separate copy of its book. After importing the file again, delete the leftover copy by hand.
+- Books from a Readwise CSV are marked as coming from Readwise, and their notes go to `readwise/` instead of `unknown/`. Books imported earlier get the source when you import the file again; their old notes in `unknown/` stay until you delete them.
 
 ## [1.1.1] - 2026-12-25
 

@@ -178,6 +178,7 @@ func groupHighlightsByBook(rows []readwiseCSVRow) []entities.Book {
 				Title:  row.BookTitle,
 				Author: row.BookAuthor,
 				ASIN:   row.AmazonBookID,
+				Source: entities.Source{Name: "readwise"},
 			}
 			bookMap[bookKey] = book
 		}

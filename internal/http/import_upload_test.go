@@ -71,7 +71,7 @@ func TestImports_StoreBooks(t *testing.T) {
 	}{
 		{"kindle", "/settings/kindle/import", "", map[string]string{"clippings_file": kindle}, "kindle", "2025-04-15T22:16:21Z", 1,
 			"Kindle import successful", "kindle_import", "Imported 1 books with 1 highlights (1 new) from Kindle"},
-		{"readwise csv", "/settings/readwise/import-csv", "", map[string]string{"csv_file": csv}, "", "2024-01-15T14:30:00Z", 2,
+		{"readwise csv", "/settings/readwise/import-csv", "", map[string]string{"csv_file": csv}, "readwise", "2024-01-15T14:30:00Z", 2,
 			"Line 4: skipped", "readwise_csv_import", "Imported 2 books with 2 highlights (2 new) from Readwise CSV"},
 		{"moon+ reader", "/import/moonreader", moon, nil, "moonreader", "2023-11-14T22:13:20Z", 1,
 			`"highlights_added": 1`, "moonreader_import", "Imported 1 books with 1 highlights (1 new) from Moon+ Reader"},
@@ -96,9 +96,7 @@ func TestImports_StoreBooks(t *testing.T) {
 			assert.Equal(t, tt.books, count)
 			book, err := cfg.BookReader.GetBookByTitleAndAuthor("Title", "Author")
 			require.NoError(t, err)
-			if tt.source != "" {
-				assert.Equal(t, tt.source, book.Source.Name)
-			}
+			assert.Equal(t, tt.source, book.Source.Name)
 			require.Len(t, book.Highlights, 1)
 			assert.Equal(t, "Text", book.Highlights[0].Text)
 			assert.Equal(t, "Note", book.Highlights[0].Note)
