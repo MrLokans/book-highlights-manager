@@ -16,22 +16,22 @@ func TestReadwiseSyncEnabled(t *testing.T) {
 	store := New(db)
 
 	// Default should be false
-	assert.False(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "default", store.GetReadwiseSyncEnabledSource())
+	assert.False(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(readwiseSyncEnabled))
 
 	// Set via database
 	err := store.SetReadwiseSyncEnabled(true)
 	require.NoError(t, err)
 
-	assert.True(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "database", store.GetReadwiseSyncEnabledSource())
+	assert.True(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "database", store.GetSource(readwiseSyncEnabled))
 
 	// Clear and verify fallback
 	err = db.DeleteSetting(entities.SettingKeyReadwiseSyncEnabled)
 	require.NoError(t, err)
 
-	assert.False(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "default", store.GetReadwiseSyncEnabledSource())
+	assert.False(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(readwiseSyncEnabled))
 }
 
 func TestReadwiseSyncEnabledWithEnv(t *testing.T) {
@@ -44,15 +44,15 @@ func TestReadwiseSyncEnabledWithEnv(t *testing.T) {
 	defer os.Unsetenv("READWISE_SYNC_ENABLED")
 
 	// Should read from env
-	assert.True(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "environment", store.GetReadwiseSyncEnabledSource())
+	assert.True(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "environment", store.GetSource(readwiseSyncEnabled))
 
 	// Database should override env
 	err := store.SetReadwiseSyncEnabled(false)
 	require.NoError(t, err)
 
-	assert.False(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "database", store.GetReadwiseSyncEnabledSource())
+	assert.False(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "database", store.GetSource(readwiseSyncEnabled))
 }
 
 func TestReadwiseSyncToken(t *testing.T) {
@@ -71,14 +71,14 @@ func TestReadwiseSyncToken(t *testing.T) {
 
 	// Default should be empty
 	assert.Empty(t, store.GetReadwiseSyncToken())
-	assert.Equal(t, "default", store.GetReadwiseSyncTokenSource())
+	assert.Equal(t, "default", store.GetSource(readwiseSyncToken))
 
 	// Set via database
 	err := store.SetReadwiseSyncToken("test-token-12345")
 	require.NoError(t, err)
 
 	assert.Equal(t, "test-token-12345", store.GetReadwiseSyncToken())
-	assert.Equal(t, "database", store.GetReadwiseSyncTokenSource())
+	assert.Equal(t, "database", store.GetSource(readwiseSyncToken))
 }
 
 func TestReadwiseSyncTokenWithEnv(t *testing.T) {
@@ -92,14 +92,14 @@ func TestReadwiseSyncTokenWithEnv(t *testing.T) {
 
 	// Should read from env
 	assert.Equal(t, "env-token-abc", store.GetReadwiseSyncToken())
-	assert.Equal(t, "environment", store.GetReadwiseSyncTokenSource())
+	assert.Equal(t, "environment", store.GetSource(readwiseSyncToken))
 
 	// Database should override env
 	err := store.SetReadwiseSyncToken("db-token-xyz")
 	require.NoError(t, err)
 
 	assert.Equal(t, "db-token-xyz", store.GetReadwiseSyncToken())
-	assert.Equal(t, "database", store.GetReadwiseSyncTokenSource())
+	assert.Equal(t, "database", store.GetSource(readwiseSyncToken))
 }
 
 func TestReadwiseSyncSchedule(t *testing.T) {
@@ -108,15 +108,15 @@ func TestReadwiseSyncSchedule(t *testing.T) {
 	store := New(db)
 
 	// Default should be every 6 hours
-	assert.Equal(t, "0 */6 * * *", store.GetReadwiseSyncSchedule())
-	assert.Equal(t, "default", store.GetReadwiseSyncScheduleSource())
+	assert.Equal(t, "0 */6 * * *", store.Get(readwiseSyncSchedule))
+	assert.Equal(t, "default", store.GetSource(readwiseSyncSchedule))
 
 	// Set via database
 	err := store.SetReadwiseSyncSchedule("*/15 * * * *")
 	require.NoError(t, err)
 
-	assert.Equal(t, "*/15 * * * *", store.GetReadwiseSyncSchedule())
-	assert.Equal(t, "database", store.GetReadwiseSyncScheduleSource())
+	assert.Equal(t, "*/15 * * * *", store.Get(readwiseSyncSchedule))
+	assert.Equal(t, "database", store.GetSource(readwiseSyncSchedule))
 }
 
 func TestReadwiseSyncScheduleWithEnv(t *testing.T) {
@@ -129,15 +129,15 @@ func TestReadwiseSyncScheduleWithEnv(t *testing.T) {
 	defer os.Unsetenv("READWISE_SYNC_SCHEDULE")
 
 	// Should read from env
-	assert.Equal(t, "0 0 * * *", store.GetReadwiseSyncSchedule())
-	assert.Equal(t, "environment", store.GetReadwiseSyncScheduleSource())
+	assert.Equal(t, "0 0 * * *", store.Get(readwiseSyncSchedule))
+	assert.Equal(t, "environment", store.GetSource(readwiseSyncSchedule))
 
 	// Database should override env
 	err := store.SetReadwiseSyncSchedule("*/30 * * * *")
 	require.NoError(t, err)
 
-	assert.Equal(t, "*/30 * * * *", store.GetReadwiseSyncSchedule())
-	assert.Equal(t, "database", store.GetReadwiseSyncScheduleSource())
+	assert.Equal(t, "*/30 * * * *", store.Get(readwiseSyncSchedule))
+	assert.Equal(t, "database", store.GetSource(readwiseSyncSchedule))
 }
 
 func TestReadwiseSyncConfig(t *testing.T) {
@@ -248,12 +248,12 @@ func TestClearReadwiseSyncSettings(t *testing.T) {
 	require.NoError(t, err)
 
 	// Should fall back to defaults
-	assert.False(t, store.GetReadwiseSyncEnabled())
-	assert.Equal(t, "default", store.GetReadwiseSyncEnabledSource())
+	assert.False(t, store.GetBool(readwiseSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(readwiseSyncEnabled))
 	assert.Empty(t, store.GetReadwiseSyncToken())
-	assert.Equal(t, "default", store.GetReadwiseSyncTokenSource())
-	assert.Equal(t, "0 */6 * * *", store.GetReadwiseSyncSchedule())
-	assert.Equal(t, "default", store.GetReadwiseSyncScheduleSource())
+	assert.Equal(t, "default", store.GetSource(readwiseSyncToken))
+	assert.Equal(t, "0 */6 * * *", store.Get(readwiseSyncSchedule))
+	assert.Equal(t, "default", store.GetSource(readwiseSyncSchedule))
 }
 
 func TestMaskToken(t *testing.T) {

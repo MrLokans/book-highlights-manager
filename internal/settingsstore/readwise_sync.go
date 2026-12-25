@@ -54,14 +54,6 @@ type ReadwiseSyncStatus struct {
 	HighlightsSynced int        `json:"highlights_synced,omitempty"` // Count from last sync
 }
 
-// GetReadwiseSyncEnabled returns the current setting value.
-func (s *SettingsStore) GetReadwiseSyncEnabled() bool { return s.GetBool(readwiseSyncEnabled) }
-
-// GetReadwiseSyncEnabledSource returns the configuration source (database, env, or default).
-func (s *SettingsStore) GetReadwiseSyncEnabledSource() string {
-	return s.GetSource(readwiseSyncEnabled)
-}
-
 // SetReadwiseSyncEnabled updates the setting value.
 func (s *SettingsStore) SetReadwiseSyncEnabled(enabled bool) error {
 	return s.SetBool(readwiseSyncEnabled, enabled)
@@ -70,20 +62,9 @@ func (s *SettingsStore) SetReadwiseSyncEnabled(enabled bool) error {
 // GetReadwiseSyncToken returns the current setting value.
 func (s *SettingsStore) GetReadwiseSyncToken() string { return s.Get(readwiseSyncToken) }
 
-// GetReadwiseSyncTokenSource returns the configuration source (database, env, or default).
-func (s *SettingsStore) GetReadwiseSyncTokenSource() string { return s.GetSource(readwiseSyncToken) }
-
 // SetReadwiseSyncToken updates the setting value.
 func (s *SettingsStore) SetReadwiseSyncToken(token string) error {
 	return s.Set(readwiseSyncToken, token)
-}
-
-// GetReadwiseSyncSchedule returns the current setting value.
-func (s *SettingsStore) GetReadwiseSyncSchedule() string { return s.Get(readwiseSyncSchedule) }
-
-// GetReadwiseSyncScheduleSource returns the configuration source (database, env, or default).
-func (s *SettingsStore) GetReadwiseSyncScheduleSource() string {
-	return s.GetSource(readwiseSyncSchedule)
 }
 
 // SetReadwiseSyncSchedule updates the setting value.
@@ -94,9 +75,9 @@ func (s *SettingsStore) SetReadwiseSyncSchedule(schedule string) error {
 // GetReadwiseSyncConfig returns the combined sync configuration.
 func (s *SettingsStore) GetReadwiseSyncConfig() ReadwiseSyncConfig {
 	return ReadwiseSyncConfig{
-		Enabled:  s.GetReadwiseSyncEnabled(),
+		Enabled:  s.GetBool(readwiseSyncEnabled),
 		Token:    s.GetReadwiseSyncToken(),
-		Schedule: s.GetReadwiseSyncSchedule(),
+		Schedule: s.Get(readwiseSyncSchedule),
 	}
 }
 
@@ -104,13 +85,13 @@ func (s *SettingsStore) GetReadwiseSyncConfig() ReadwiseSyncConfig {
 func (s *SettingsStore) GetReadwiseSyncConfigInfo() ReadwiseSyncConfigInfo {
 	token := s.GetReadwiseSyncToken()
 	return ReadwiseSyncConfigInfo{
-		Enabled:        s.GetReadwiseSyncEnabled(),
-		EnabledSource:  s.GetReadwiseSyncEnabledSource(),
+		Enabled:        s.GetBool(readwiseSyncEnabled),
+		EnabledSource:  s.GetSource(readwiseSyncEnabled),
 		Token:          maskToken(token),
-		TokenSource:    s.GetReadwiseSyncTokenSource(),
+		TokenSource:    s.GetSource(readwiseSyncToken),
 		HasToken:       token != "",
-		Schedule:       s.GetReadwiseSyncSchedule(),
-		ScheduleSource: s.GetReadwiseSyncScheduleSource(),
+		Schedule:       s.Get(readwiseSyncSchedule),
+		ScheduleSource: s.GetSource(readwiseSyncSchedule),
 	}
 }
 

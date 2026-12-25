@@ -53,38 +53,14 @@ type ObsidianSyncStatus struct {
 	Message    string     `json:"message,omitempty"` // Error message or stats summary
 }
 
-// GetObsidianSyncEnabled returns whether Obsidian sync is enabled.
-func (s *SettingsStore) GetObsidianSyncEnabled() bool { return s.GetBool(obsidianSyncEnabled) }
-
-// GetObsidianSyncEnabledSource returns the config source for the enabled setting.
-func (s *SettingsStore) GetObsidianSyncEnabledSource() string {
-	return s.GetSource(obsidianSyncEnabled)
-}
-
 // SetObsidianSyncEnabled updates the enabled setting.
 func (s *SettingsStore) SetObsidianSyncEnabled(enabled bool) error {
 	return s.SetBool(obsidianSyncEnabled, enabled)
 }
 
-// GetObsidianSyncExportDir returns the configured export directory.
-func (s *SettingsStore) GetObsidianSyncExportDir() string { return s.Get(obsidianSyncExportDir) }
-
-// GetObsidianSyncExportDirSource returns the config source for the export directory.
-func (s *SettingsStore) GetObsidianSyncExportDirSource() string {
-	return s.GetSource(obsidianSyncExportDir)
-}
-
 // SetObsidianSyncExportDir updates the export directory setting.
 func (s *SettingsStore) SetObsidianSyncExportDir(path string) error {
 	return s.Set(obsidianSyncExportDir, path)
-}
-
-// GetObsidianSyncSchedule returns the cron schedule for Obsidian sync.
-func (s *SettingsStore) GetObsidianSyncSchedule() string { return s.Get(obsidianSyncSchedule) }
-
-// GetObsidianSyncScheduleSource returns the configuration source (database, env, or default).
-func (s *SettingsStore) GetObsidianSyncScheduleSource() string {
-	return s.GetSource(obsidianSyncSchedule)
 }
 
 // SetObsidianSyncSchedule updates the setting value.
@@ -95,21 +71,21 @@ func (s *SettingsStore) SetObsidianSyncSchedule(schedule string) error {
 // GetObsidianSyncConfig returns the combined sync configuration.
 func (s *SettingsStore) GetObsidianSyncConfig() ObsidianSyncConfig {
 	return ObsidianSyncConfig{
-		Enabled:   s.GetObsidianSyncEnabled(),
-		ExportDir: s.GetObsidianSyncExportDir(),
-		Schedule:  s.GetObsidianSyncSchedule(),
+		Enabled:   s.GetBool(obsidianSyncEnabled),
+		ExportDir: s.Get(obsidianSyncExportDir),
+		Schedule:  s.Get(obsidianSyncSchedule),
 	}
 }
 
 // GetObsidianSyncConfigInfo returns configuration with source metadata.
 func (s *SettingsStore) GetObsidianSyncConfigInfo() ObsidianSyncConfigInfo {
 	return ObsidianSyncConfigInfo{
-		Enabled:         s.GetObsidianSyncEnabled(),
-		EnabledSource:   s.GetObsidianSyncEnabledSource(),
-		ExportDir:       s.GetObsidianSyncExportDir(),
-		ExportDirSource: s.GetObsidianSyncExportDirSource(),
-		Schedule:        s.GetObsidianSyncSchedule(),
-		ScheduleSource:  s.GetObsidianSyncScheduleSource(),
+		Enabled:         s.GetBool(obsidianSyncEnabled),
+		EnabledSource:   s.GetSource(obsidianSyncEnabled),
+		ExportDir:       s.Get(obsidianSyncExportDir),
+		ExportDirSource: s.GetSource(obsidianSyncExportDir),
+		Schedule:        s.Get(obsidianSyncSchedule),
+		ScheduleSource:  s.GetSource(obsidianSyncSchedule),
 	}
 }
 

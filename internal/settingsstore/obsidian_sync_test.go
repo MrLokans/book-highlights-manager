@@ -16,22 +16,22 @@ func TestObsidianSyncEnabled(t *testing.T) {
 	store := New(db)
 
 	// Default should be false
-	assert.False(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "default", store.GetObsidianSyncEnabledSource())
+	assert.False(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncEnabled))
 
 	// Set via database
 	err := store.SetObsidianSyncEnabled(true)
 	require.NoError(t, err)
 
-	assert.True(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "database", store.GetObsidianSyncEnabledSource())
+	assert.True(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncEnabled))
 
 	// Clear and verify fallback
 	err = db.DeleteSetting(entities.SettingKeyObsidianSyncEnabled)
 	require.NoError(t, err)
 
-	assert.False(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "default", store.GetObsidianSyncEnabledSource())
+	assert.False(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncEnabled))
 }
 
 func TestObsidianSyncEnabledWithEnv(t *testing.T) {
@@ -44,15 +44,15 @@ func TestObsidianSyncEnabledWithEnv(t *testing.T) {
 	defer os.Unsetenv("OBSIDIAN_SYNC_ENABLED")
 
 	// Should read from env
-	assert.True(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "environment", store.GetObsidianSyncEnabledSource())
+	assert.True(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "environment", store.GetSource(obsidianSyncEnabled))
 
 	// Database should override env
 	err := store.SetObsidianSyncEnabled(false)
 	require.NoError(t, err)
 
-	assert.False(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "database", store.GetObsidianSyncEnabledSource())
+	assert.False(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncEnabled))
 }
 
 func TestObsidianSyncExportDir(t *testing.T) {
@@ -75,15 +75,15 @@ func TestObsidianSyncExportDir(t *testing.T) {
 	}()
 
 	// Default should be empty
-	assert.Empty(t, store.GetObsidianSyncExportDir())
-	assert.Equal(t, "default", store.GetObsidianSyncExportDirSource())
+	assert.Empty(t, store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncExportDir))
 
 	// Set via database
 	err := store.SetObsidianSyncExportDir("/test/export")
 	require.NoError(t, err)
 
-	assert.Equal(t, "/test/export", store.GetObsidianSyncExportDir())
-	assert.Equal(t, "database", store.GetObsidianSyncExportDirSource())
+	assert.Equal(t, "/test/export", store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncExportDir))
 }
 
 func TestObsidianSyncExportDirWithEnv(t *testing.T) {
@@ -96,15 +96,15 @@ func TestObsidianSyncExportDirWithEnv(t *testing.T) {
 	defer os.Unsetenv("OBSIDIAN_EXPORT_DIR")
 
 	// Should read from env
-	assert.Equal(t, "/env/export", store.GetObsidianSyncExportDir())
-	assert.Equal(t, "environment", store.GetObsidianSyncExportDirSource())
+	assert.Equal(t, "/env/export", store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "environment", store.GetSource(obsidianSyncExportDir))
 
 	// Database should override env
 	err := store.SetObsidianSyncExportDir("/db/export")
 	require.NoError(t, err)
 
-	assert.Equal(t, "/db/export", store.GetObsidianSyncExportDir())
-	assert.Equal(t, "database", store.GetObsidianSyncExportDirSource())
+	assert.Equal(t, "/db/export", store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncExportDir))
 }
 
 func TestObsidianSyncExportDirLegacyEnv(t *testing.T) {
@@ -118,8 +118,8 @@ func TestObsidianSyncExportDirLegacyEnv(t *testing.T) {
 	defer os.Unsetenv("OBSIDIAN_VAULT_DIR")
 
 	// Should read from legacy env
-	assert.Equal(t, "/legacy/vault", store.GetObsidianSyncExportDir())
-	assert.Equal(t, "environment", store.GetObsidianSyncExportDirSource())
+	assert.Equal(t, "/legacy/vault", store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "environment", store.GetSource(obsidianSyncExportDir))
 }
 
 func TestObsidianSyncSchedule(t *testing.T) {
@@ -128,15 +128,15 @@ func TestObsidianSyncSchedule(t *testing.T) {
 	store := New(db)
 
 	// Default should be hourly
-	assert.Equal(t, "0 * * * *", store.GetObsidianSyncSchedule())
-	assert.Equal(t, "default", store.GetObsidianSyncScheduleSource())
+	assert.Equal(t, "0 * * * *", store.Get(obsidianSyncSchedule))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncSchedule))
 
 	// Set via database
 	err := store.SetObsidianSyncSchedule("*/15 * * * *")
 	require.NoError(t, err)
 
-	assert.Equal(t, "*/15 * * * *", store.GetObsidianSyncSchedule())
-	assert.Equal(t, "database", store.GetObsidianSyncScheduleSource())
+	assert.Equal(t, "*/15 * * * *", store.Get(obsidianSyncSchedule))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncSchedule))
 }
 
 func TestObsidianSyncScheduleWithEnv(t *testing.T) {
@@ -149,15 +149,15 @@ func TestObsidianSyncScheduleWithEnv(t *testing.T) {
 	defer os.Unsetenv("OBSIDIAN_SYNC_SCHEDULE")
 
 	// Should read from env
-	assert.Equal(t, "0 0 * * *", store.GetObsidianSyncSchedule())
-	assert.Equal(t, "environment", store.GetObsidianSyncScheduleSource())
+	assert.Equal(t, "0 0 * * *", store.Get(obsidianSyncSchedule))
+	assert.Equal(t, "environment", store.GetSource(obsidianSyncSchedule))
 
 	// Database should override env
 	err := store.SetObsidianSyncSchedule("*/30 * * * *")
 	require.NoError(t, err)
 
-	assert.Equal(t, "*/30 * * * *", store.GetObsidianSyncSchedule())
-	assert.Equal(t, "database", store.GetObsidianSyncScheduleSource())
+	assert.Equal(t, "*/30 * * * *", store.Get(obsidianSyncSchedule))
+	assert.Equal(t, "database", store.GetSource(obsidianSyncSchedule))
 }
 
 func TestObsidianSyncConfig(t *testing.T) {
@@ -256,12 +256,12 @@ func TestClearObsidianSyncSettings(t *testing.T) {
 	require.NoError(t, err)
 
 	// Should fall back to defaults
-	assert.False(t, store.GetObsidianSyncEnabled())
-	assert.Equal(t, "default", store.GetObsidianSyncEnabledSource())
-	assert.Empty(t, store.GetObsidianSyncExportDir())
-	assert.Equal(t, "default", store.GetObsidianSyncExportDirSource())
-	assert.Equal(t, "0 * * * *", store.GetObsidianSyncSchedule())
-	assert.Equal(t, "default", store.GetObsidianSyncScheduleSource())
+	assert.False(t, store.GetBool(obsidianSyncEnabled))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncEnabled))
+	assert.Empty(t, store.Get(obsidianSyncExportDir))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncExportDir))
+	assert.Equal(t, "0 * * * *", store.Get(obsidianSyncSchedule))
+	assert.Equal(t, "default", store.GetSource(obsidianSyncSchedule))
 }
 
 func TestValidateCronSchedule(t *testing.T) {
