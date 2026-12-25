@@ -7,10 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-25
+
 ### Upgrade notes
 
 - The first Readwise sync after upgrading is a full one; later syncs start from the last successful run.
 - Book covers are cached in `covers/` next to the database unless `DEMO_COVERS_PATH` is set. Covers cached in `./demo/covers` are fetched again.
+- Every exported note changes once, because `created_at` now has a fixed date.
+- `created_at` in exported notes used to be the day of the export; check Obsidian queries that rely on it.
 
 ### Added
 
@@ -18,6 +22,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- `created_at` in exported notes is the day the book was added (for vocabulary, the oldest word), and a note whose content is the same is not written again.
+- Notes written by the CLI imports leave out highlights you deleted permanently, like the scheduled export.
+- Whole-number settings such as `TASK_WORKERS` no longer accept decimals (`5.0`).
 - Exports carry on past a book that fails and report which ones failed; imports show those books as warnings.
 - `moonreader-sync` needs `-backup-dir` (unless `-export-only`); it used to default to a path from the maintainer's machine.
 - CLI imports print plain text and exit with an error when books fail to save.
@@ -30,7 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Readwise syncs no longer skip highlights after a failed run, and changing a schedule no longer hangs or leaves the old one running.
 - Disconnecting Dropbox during a token refresh no longer crashes the app.
 - `moonreader-dropbox -list` without a token explains what is missing instead of crashing.
-- The API answers 404 instead of 500 for a missing book, highlight or tag.
+- The API answers 404 instead of 500 for a missing book, highlight or tag, and instead of 200 when favouriting a missing highlight.
+- Unticking every Plausible extension in Settings overrides `PLAUSIBLE_EXTENSIONS`.
 - The Readwise API import keeps notes and highlight dates; highlights imported earlier get their date when they are sent again.
 - An unreadable token encryption key file is reported instead of being overwritten, which made stored tokens unusable.
 - Apple Books databases are opened read-only.
