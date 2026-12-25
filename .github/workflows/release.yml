@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - 'v*'
+    # Dry run without publishing: finds broken platforms before a tag does, and fills the
+    # build cache that tags can read. Tags ignore the paths filter.
+    branches: [main]
+    paths:
+      - 'go.mod'
+      - 'go.sum'
+      - '.github/workflows/release.yml'
 
 permissions:
   contents: write
@@ -80,6 +87,7 @@ jobs:
           $sum "$BINARY${{ matrix.suffix }}" > "$BINARY.sha256"
 
       - name: Upload release artifacts
+        if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v3
         with:
           files: |
