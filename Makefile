@@ -1,4 +1,4 @@
-.PHONY: build-image build build-local run local clean test test_coverage test-auth dep lint install-lint check run-auth demo generate-demo embed-demo-assets demo-embedded fmt seed-e2e test-e2e test-e2e-headed
+.PHONY: build-image push-image build run local clean test test_coverage test-auth dep lint install-lint check run-auth demo generate-demo embed-demo-assets demo-embedded fmt seed-e2e test-e2e test-e2e-headed
 
 BUILDER_NAME := exporter-container
 
@@ -20,7 +20,11 @@ BUILD_FLAGS := -ldflags="-w -s -X main.Version=$(VERSION) -X main.Commit=$(COMMI
 -include .env-local
 export $(shell [ -f .env-local ] && sed 's/=.*//' .env-local)
 
-build-image: embed-demo-assets
+build-image:
+	docker build -t $(IMAGE_NAME) --build-arg VERSION=$(VERSION) --build-arg COMMIT=$(COMMIT) .
+
+# Maintainers only: builds both platforms and pushes :latest to the registry
+push-image: embed-demo-assets
 	docker buildx create --name $(BUILDER_NAME) --driver=docker-container || true
 	docker buildx build -f Dockerfile -t $(REMOTE_IMAGE_IDENTIFIER):latest \
 		--build-arg VERSION=$(VERSION) \
@@ -29,15 +33,10 @@ build-image: embed-demo-assets
 		--builder $(BUILDER_NAME) --push .
 
 build:
-	GOARCH=amd64 GOOS=darwin go build $(BUILD_FLAGS) -o ${BUILD_PATH}-darwin main.go
+	CGO_ENABLED=1 go build $(BUILD_FLAGS) -o $(BUILD_PATH) main.go
 
-build-local:
-	CGO_ENABLED=1 GOARCH=amd64 GOOS=darwin go build $(BUILD_FLAGS) -o ${BUILD_PATH}-darwin main.go
-
-
-run: build-local
-	./${BUILD_PATH}-darwin
-
+run: build
+	./$(BUILD_PATH)
 
 local:
 	go run main.go
@@ -45,9 +44,7 @@ local:
 
 clean:
 	go clean
-	rm ${BUILD_PATH}-darwin || true
-	rm ${BUILD_PATH}-linux || true
-	rm ${BUILD_PATH}-windows || true
+	rm -f $(BUILD_PATH)
 
 test:
 	go test ./... -cover -coverprofile=coverage.out -covermode=atomic -json > test-output.json
@@ -102,8 +99,8 @@ test-auth:
 	go test ./internal/auth/... -v -cover
 
 # Run with authentication enabled (local mode)
-run-auth: build-local
-	AUTH_MODE=local ./${BUILD_PATH}-darwin
+run-auth: build
+	AUTH_MODE=local ./$(BUILD_PATH)
 
 # Demo mode targets
 generate-demo:

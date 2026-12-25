@@ -27,14 +27,14 @@ make lint
 # Format (go fmt + goimports + golangci-lint --fix)
 make fmt
 
-# Build binary
+# Build ./build/highlights-manager for this machine (needs a C compiler for SQLite)
 make build
 
 # Build a local Docker image
-docker build -t highlights-manager .
+make build-image
 ```
 
-`make build-image` is for maintainers only: it builds both platforms and **pushes** to `ghcr.io/mrlokans/highlights-manager:latest`.
+`make push-image` is for maintainers only: it builds both platforms and **pushes** to `ghcr.io/mrlokans/highlights-manager:latest`.
 
 ## Pre-commit hooks
 

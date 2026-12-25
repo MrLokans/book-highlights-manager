@@ -93,7 +93,7 @@ func TestNewConfig_DemoDefaults(t *testing.T) {
 	assert.False(t, cfg.Demo.Enabled)
 	assert.Equal(t, "./demo/demo.db", cfg.DBPath)
 	assert.False(t, cfg.UseEmbedded)
-	assert.Equal(t, "./demo/covers", cfg.CoversPath)
+	assert.Empty(t, cfg.CoversPath, "covers go next to the database")
 }
 
 func TestNewConfig_PlausibleDefaults(t *testing.T) {

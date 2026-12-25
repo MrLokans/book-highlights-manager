@@ -122,7 +122,7 @@ type (
 		DBPath        string        // Path to bundled demo database
 		ResetInterval time.Duration // Interval between database resets
 		UseEmbedded   bool          // Use embedded assets instead of file paths
-		CoversPath    string        // Path to covers directory
+		CoversPath    string        // Path to covers directory (default: covers/ next to the database)
 	}
 	// Plausible configures Plausible Analytics integration.
 	Plausible struct {
@@ -172,7 +172,6 @@ func NewConfig() *Config {
 	v.SetDefault("demo_db_path", "./demo/demo.db")
 	v.SetDefault("demo_reset_interval", "15m")
 	v.SetDefault("demo_use_embedded", false)
-	v.SetDefault("demo_covers_path", "./demo/covers")
 
 	// Plausible Analytics defaults
 	v.SetDefault("plausible_domain", "")

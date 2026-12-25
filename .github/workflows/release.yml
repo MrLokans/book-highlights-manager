@@ -11,26 +11,35 @@ permissions:
 jobs:
   release:
     name: Build and Release
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
 
+    # SQLite needs CGO, so each platform builds on its own runner.
     strategy:
       matrix:
         include:
-          - goos: linux
+          - os: ubuntu-latest
+            goos: linux
             goarch: amd64
-            suffix: ''
-          - goos: linux
+          - os: ubuntu-24.04-arm
+            goos: linux
             goarch: arm64
-            suffix: ''
-          - goos: darwin
+          - os: macos-latest
+            goos: darwin
             goarch: amd64
-            suffix: ''
-          - goos: darwin
+          - os: macos-latest
+            goos: darwin
             goarch: arm64
-            suffix: ''
-          - goos: windows
+          - os: windows-latest
+            goos: windows
             goarch: amd64
             suffix: '.exe'
+
+    defaults:
+      run:
+        shell: bash
+
+    env:
+      BINARY: highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}
 
     steps:
       - name: Checkout code
@@ -48,22 +57,28 @@ jobs:
 
       - name: Build binary
         env:
-          GOOS: ${{ matrix.goos }}
           GOARCH: ${{ matrix.goarch }}
-          CGO_ENABLED: 0
+          CGO_ENABLED: 1
+          # Static on Linux, so the binary doesn't depend on the runner's glibc version
+          GOFLAGS: ${{ matrix.goos == 'linux' && '-tags=netgo,osusergo,sqlite_omit_load_extension' || '' }}
+          STATIC: ${{ matrix.goos == 'linux' && '-linkmode external -extldflags "-static"' || '' }}
         run: |
-          go build -ldflags="-w -s -X main.Version=${{ steps.version.outputs.VERSION }} -X main.Commit=${{ github.sha }}" \
-            -o highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.suffix }} \
-            main.go
+          go build -ldflags="-w -s $STATIC -X main.Version=${{ steps.version.outputs.VERSION }} -X main.Commit=${{ github.sha }}" \
+            -o "$BINARY${{ matrix.suffix }}" main.go
+
+      - name: Check that the binary can write a database
+        if: ${{ !(matrix.goos == 'darwin' && matrix.goarch == 'amd64') }} # can't run on the arm64 runner
+        run: |
+          printf 'Book (Author)\r\n- Your Highlight on page 1 | location 1-2 | Added on Monday, January 1, 2024 10:00:00 AM\r\n\r\nHello\r\n==========\r\n' > clippings.txt
+          "./$BINARY${{ matrix.suffix }}" kindle-import -file clippings.txt -db smoke.db
 
       - name: Create checksum
-        run: |
-          sha256sum highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.suffix }} > highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}.sha256
+        run: shasum -a 256 "$BINARY${{ matrix.suffix }}" > "$BINARY.sha256"
 
       - name: Upload release artifacts
         uses: softprops/action-gh-release@v3
         with:
           files: |
-            highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}${{ matrix.suffix }}
-            highlights-manager-${{ matrix.goos }}-${{ matrix.goarch }}.sha256
+            ${{ env.BINARY }}${{ matrix.suffix }}
+            ${{ env.BINARY }}.sha256
           generate_release_notes: true
